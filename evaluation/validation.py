@@ -19,19 +19,23 @@ class ValidationResult(ExecutionResult):
     FAIL_TO_PASS: list[str]
 
 def compare(execution_res: ExecutionResult) -> ValidationResult:
+    """Require observed failures, not missing or skipped tests, for FAIL_TO_PASS."""
     pre_pass = set()
+    pre_fail = set()
     post_pass = set()
     for test in execution_res["pre_patch_status"].keys():
         assert execution_res["pre_patch_status"][test].lower() in {'pass', 'fail', 'skip'}
         if execution_res["pre_patch_status"][test].lower() == 'pass':
             pre_pass.add(test)
+        elif execution_res["pre_patch_status"][test].lower() == 'fail':
+            pre_fail.add(test)
     for test in execution_res["post_patch_status"].keys():
         if execution_res["post_patch_status"][test].lower() == 'pass':
             post_pass.add(test)
     return {
         **execution_res,
         "PASS_TO_PASS": list(pre_pass&post_pass),
-        "FAIL_TO_PASS": list(post_pass-pre_pass)
+        "FAIL_TO_PASS": list(pre_fail&post_pass)
     }
 
 def validate_instance(  
