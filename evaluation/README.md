@@ -114,6 +114,12 @@ python -m evaluation.evaluation \
     # 0 for no and 1 for yes
 ```
 
+With `--overwrite 0`, evaluation reuses a completed `report.json` only when its
+`prediction_sha256` matches the submitted patch. A changed patch or a report
+from an older version without that field is evaluated again. With
+`--collect-only`, those instances are counted as incomplete without starting
+an evaluation.
+
 ## Docker images
 
 Instance-level Docker images are hosted on DockerHub with name:

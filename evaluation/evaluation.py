@@ -6,6 +6,7 @@ import json
 import argparse
 import traceback
 import re
+import hashlib
 from typing import Literal, TypedDict
 from datasets import load_dataset
 import docker
@@ -197,16 +198,22 @@ def run_instance(
                     remove_image: bool = False,
                 ):
     instance_output_dir = os.path.join(output_dir, instance["instance_id"])
-    report_dir = os.path.join(instance_output_dir, "report.json")
-    if (collect_only or not overwrite) and os.path.exists(report_dir):
+    report_path = os.path.join(instance_output_dir, "report.json")
+    prediction = instance["pred_patch"]
+    prediction_sha256 = hashlib.sha256(prediction.encode("utf-8")).hexdigest()
+    if (collect_only or not overwrite) and os.path.exists(report_path):
         try:
-            with open(report_dir, encoding="utf-8") as f:
+            with open(report_path, encoding="utf-8") as f:
                 report = json.load(f)
-                if report.get("resolved", None) is not None:
-                    suc = "Success!" if report["resolved"] else "Failed..."
-                    print(suc, "(Skipped)", instance["instance_id"], flush=True)
-                    return report
-        except:
+            if (
+                isinstance(report, dict)
+                and report.get("prediction_sha256") == prediction_sha256
+                and report.get("resolved") is not None
+            ):
+                suc = "Success!" if report["resolved"] else "Failed..."
+                print(suc, "(Skipped)", instance["instance_id"], flush=True)
+                return report
+        except (OSError, ValueError):
             pass
     if collect_only:
         print("Incomplete...", instance["instance_id"], flush=True)
@@ -221,7 +228,7 @@ def run_instance(
                 " ; ".join(instance.get("test_cmds", [])),
                 " ; ".join(instance.get("print_cmds", [])),
                 instance["test_patch"],
-                instance["pred_patch"],
+                prediction,
                 instance.get("log_parser", instance.get("parser", "")),
                 platform,
                 instance_output_dir
@@ -257,7 +264,8 @@ def run_instance(
     else:
         print("Failed...", instance["instance_id"], flush=True)
 
-    with open(report_dir, "w", encoding="utf-8") as f:
+    report["prediction_sha256"] = prediction_sha256
+    with open(report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent = True)
     return report
 
@@ -409,7 +417,7 @@ if __name__ == "__main__":
     parser.add_argument("--instance_ids", type=str, nargs="+", default=None, help="Specific instance IDs to evaluate")
     parser.add_argument("--start-month", type=str, default=None, help="Start month (inclusive) in YYYY-MM format")
     parser.add_argument("--end-month", type=str, default=None, help="End month (inclusive) in YYYY-MM format")
-    parser.add_argument("--collect-only", action="store_true", help="Only collect existing results without running unfinished instances")
+    parser.add_argument("--collect-only", action="store_true", help="Only collect existing results for matching predictions without running evaluations")
     parser.add_argument("--remove-image", action="store_true", help="Remove each instance's docker image after evaluating it to save disk space")
 
     args = parser.parse_args()
