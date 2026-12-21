@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 645 114" role="img" aria-labelledby="title">
+  <title id="title">Change2Task</title>
+  <style>
+    .type { stroke: #182434 }
+    .track { stroke: #0969da }
+    .head { stroke: #008477 }
+    @media (prefers-color-scheme: dark) {
+      .type { stroke: #e6edf3 }
+      .track { stroke: #58a6ff }
+      .head { stroke: #39d5bc }
+    }
+  </style>
+  <g class="type" fill="none" stroke-width="12" stroke-linejoin="round">
+    <!-- Change -->
+    <path d="M57 36V33Q57 17 40 17H29Q11 17 11 36V63Q11 82 29 82H40Q57 82 57 66V63"/>
+    <path d="M75 11V87M75 60Q75 35 96 35Q112 35 112 54V87"/>
+    <path d="M129 49Q129 35 146 35H150Q167 35 167 51V87M167 57H144Q128 57 128 70Q128 82 143 82Q167 82 167 61"/>
+    <path d="M186 30V87M186 60Q186 35 207 35Q223 35 223 54V87"/>
+    <path d="M278 30V86Q278 103 260 103H241M278 56Q278 35 258 35Q239 35 239 55V61Q239 80 258 80Q278 80 278 59"/>
+    <path d="M333 70Q332 82 315 82H312Q294 82 294 63V54Q294 35 313 35H315Q334 35 334 54V58H294"/>
+  </g>
+  <g class="type" fill="none" stroke-width="12" stroke-linejoin="round" transform="translate(14)">
+    <!-- Task -->
+    <path d="M420 18H475M447.5 18V87"/>
+    <path d="M473 49Q473 35 490 35H494Q511 35 511 51V87M511 57H488Q472 57 472 70Q472 82 487 82Q511 82 511 61"/>
+    <path d="M565 49Q565 35 549 35H543Q528 35 528 46Q528 55 540 57L552 59Q566 61 566 70Q566 82 550 82H544Q527 82 527 68"/>
+    <path d="M582 11V87M582 65L615 33M595 52L619 84"/>
+  </g>
+  <!-- A commit graph traces the numeral 2. -->
+  <g fill="none" stroke-width="10">
+    <path class="track" d="M359 29Q361 18 374 18H392Q407 18 407 33Q407 42 396 48L368 63Q358 68 358 81H397"/>
+    <circle class="track" cx="358" cy="37" r="7" stroke-width="6"/>
+    <circle class="head" cx="406" cy="81" r="7" stroke-width="6"/>
+  </g>
+</svg>

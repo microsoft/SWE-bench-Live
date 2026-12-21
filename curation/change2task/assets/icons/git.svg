@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 24" width="36" height="24" fill="none" stroke="#0969da" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    .accent { stroke: #008477 }
+    @media (prefers-color-scheme: dark) {
+      svg { stroke: #58a6ff }
+      .accent { stroke: #39d5bc }
+    }
+  </style>
+  <path d="M5.5 7.5v9M5.5 16.5c0-6.5 13-1 13-9"/>
+  <circle cx="5.5" cy="5" r="2.7"/>
+  <circle cx="5.5" cy="19" r="2.7"/>
+  <circle class="accent" cx="18.5" cy="5" r="2.7"/>
+</svg>
