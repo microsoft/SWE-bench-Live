@@ -7,7 +7,7 @@ executable task on a healthy modern revision of the same repository.
 [verification](../../../evaluation/change2task/README.md) share a single CLI.
 Follow the [installation guide](getting-started.md#install) and run examples
 from `curation/change2task`. Both paths use the same
-[lifecycle validator](../../../evaluation/change2task/workflow/lifecycle.py).
+[lifecycle validator](../src/change2task/workflow/lifecycle.py).
 
 ## Escalation policy
 

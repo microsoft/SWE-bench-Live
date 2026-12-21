@@ -3,8 +3,8 @@
 ## Run from a checkout
 
 Start at the SWE-bench-Live root with Git and Python 3.11+ on Linux, macOS
-or WSL. Preserve the symlinks from `curation/change2task/src/change2task/` to
-`evaluation/change2task/`. One installation provides the full CLI.
+or WSL. For a standalone copy of `curation/change2task`, start inside that
+directory and skip the first command. One installation provides the full CLI.
 
 ```bash
 cd curation/change2task
@@ -53,6 +53,7 @@ For the input contract, run `change2task case-schema`. Review command arrays,
 working directories and environment settings before executing a case.
 
 For a public merged PR use `change2task launch --pr NUMBER --repo ROOT --dry-run`.
+Add `--github-cli` for a cached lookup with a signed-in GitHub CLI.
 Resolve private changes by local SHA. `change2task doctor --repo ROOT` checks Git history.
 Test Generation accepts `--evaluation-path` for a new solver test file.
 

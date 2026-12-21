@@ -6,8 +6,8 @@ description: Build a verified coding task from a local Git change with Change2Ta
 # Change2Task
 
 Use the installed `change2task` CLI. In SWE-bench-Live, install and run
-it from `curation/change2task`. Keep `evaluation/change2task` in the same
-checkout. See [reference.md](reference.md) for setup and examples. When
+it from `curation/change2task`. The package includes construction and evaluation.
+See [reference.md](reference.md) for setup and examples. When
 working elsewhere, use absolute paths for the target checkout and input
 files. The user's target repository may differ from the CLI checkout.
 

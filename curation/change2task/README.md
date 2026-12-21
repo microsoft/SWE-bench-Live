@@ -1,46 +1,55 @@
 <p align="center">
-  <img src="./assets/change2task-wordmark.svg" width="408" alt="Change2Task">
+  <a href="#quickstart"><img src="./assets/change2task-wordmark.svg" width="408" alt="Change2Task"></a>
 </p>
 
 <p align="center">
-  <strong>Turn merged pull requests into executable tasks for coding agents.</strong><br>
-  <sub>Part 2 of Microsoft’s <a href="#environment-engineering-for-coding-agents"><strong>Environment Engineering for Coding Agents</strong></a> trilogy</sub>
+  <em>Turn merged pull requests into executable tasks for coding agents.</em><br>
+  Work by <img src="./assets/microsoft.svg" width="15" alt=""> <strong>Microsoft</strong>
 </p>
 
 <p align="center">
-  <a href="https://arxiv.org/abs/2607.28591"><img alt="Paper on arXiv" src="https://img.shields.io/badge/arXiv-2607.28591-B23A48?style=flat-square&amp;labelColor=253447"></a>
-  <a href="https://huggingface.co/datasets/HarminChee/Change2Task"><img alt="Change2Task on Hugging Face" src="https://img.shields.io/badge/Hugging%20Face-FFD21E?style=flat-square&amp;logo=huggingface&amp;labelColor=253447"></a>
+  <a href="https://arxiv.org/abs/2607.28591"><img width="156" alt="Paper on arXiv" src="https://img.shields.io/badge/arXiv-2607.28591-B31B1B?style=for-the-badge&amp;logo=arxiv&amp;logoColor=white&amp;labelColor=252F40"></a>
+  <a href="https://huggingface.co/datasets/HarminChee/Change2Task"><img width="154" alt="900 pairs on Hugging Face" src="https://img.shields.io/badge/Dataset-900%20pairs-FFCC4D?style=for-the-badge&amp;logo=huggingface&amp;labelColor=252F40"></a>
+  <a href="./LICENSE"><img width="107" alt="MIT License" src="https://img.shields.io/badge/license-MIT-167D71?style=for-the-badge&amp;labelColor=252F40"></a>
+  <a href="#quickstart"><img width="131" alt="Python 3.11 or later" src="https://img.shields.io/badge/python-3.11%2B-316FA2?style=for-the-badge&amp;logo=python&amp;logoColor=white&amp;labelColor=252F40"></a>
 </p>
 
 <p align="center">
+  <a href="#quickstart"><strong>Quickstart</strong></a> ·
   <a href="#launch-from-git">Launch</a> ·
-  <a href="../../evaluation/change2task/README.md">Evaluation</a> ·
   <a href="./docs/getting-started.md#batch-construction">Batch</a> ·
   <a href="#dataset">Dataset</a> ·
+  <a href="../../evaluation/change2task/README.md">Evaluation</a> ·
   <a href="#agent-skills">Skills</a> ·
   <a href="./docs/getting-started.md#python-api">API</a> ·
-  <a href="#development">Development</a>
+  <a href="./docs/getting-started.md">Docs</a> ·
+  <a href="#citation">Cite</a>
+</p>
+
+<p align="center">
+  <a name="environment-engineering-for-coding-agents"></a>
+  <strong>Environment Engineering for Coding&nbsp;Agents</strong> <sub>·&nbsp;Part&nbsp;2&nbsp;of&nbsp;3</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/microsoft/RepoLaunch/tree/main"><img width="32%" src="./assets/trilogy/repolaunch.svg" alt="Part 1 · RepoLaunch. Set up dependencies, build the project, and run its tests."></a>
+  <a href="#how-it-works"><img width="32%" src="./assets/trilogy/change2task.svg" alt="Part 2 · Change2Task · You are here. Turn merged pull requests into executable tasks with patches."></a>
+  <a href="https://github.com/HarminChee/SWE-SessionSift/tree/main#environment-engineering-for-coding-agents"><img width="32%" src="./assets/trilogy/swe-sessionsift.svg" alt="Part 3 · SWE-SessionSift. Build tasks from real sessions and study agent performance."></a>
+</p>
+
+<p align="center">
+  <a href="./assets/change2task-workflow.png"><img src="./assets/change2task-workflow.png" width="100%" alt="Change2Task pipeline from the paper. A historical PR and a maintained revision feed three reconstruction routes, followed by lifecycle, scope and fidelity checks."></a>
 </p>
 
 ## <img src="./assets/icons/quickstart.svg" width="32" alt="">Quickstart
 
-Start at the **SWE-bench-Live repository root** with Git and Python 3.11+ on
-Linux, macOS or WSL. Use Python 3.12 for the two real examples below.
-The local demo needs no API key.
+**Run the demo in one command.** With Git and [uv](https://docs.astral.sh/uv/) on Linux, macOS or WSL, run this from any directory. The first run downloads the package. The demo itself runs offline without Docker, a model or an API key.
 
 ```bash
-cd curation/change2task
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-change2task demo
+uvx --python 3.12 --from 'git+https://github.com/microsoft/SWE-bench-Live.git@pr-injector#subdirectory=curation/change2task' change2task demo
 ```
 
-Run the remaining commands from `curation/change2task` with the environment
-active. Keep [`evaluation/change2task`](../../evaluation/change2task/README.md)
-in the same checkout with Git symlinks enabled. A single installation provides
-construction, replay and verification. The examples write to `.change2task/`
-under this directory. Use a new output directory for each run.
+**From a local checkout** run `bash curation/change2task/scripts/quickstart.sh` at the repository root. This uses Python 3.11+ and your pip index, creates a temporary environment and removes it on exit. With uv, run `uvx --python 3.12 --from ./curation/change2task change2task demo`.
 
 The demo repo has a one-line fix for a pricing bug. A later commit adds a docstring,
 so `git apply -R` fails. Change2Task locates the line on the new revision and recreates
@@ -60,8 +69,25 @@ Regression  PASS     PASS  PASS
 **Why the `FAIL`?** On the task revision, `price(0)` returns `10`. Restoring the fix brings it
 back to `0`. The regression test passes throughout. Both checks run twice per state.
 
-**Try a real change.** In a disposable environment with Python 3.12, run either example.
-The CLI reads the bundled pair, downloads the pinned source, checks their hashes,
+### Install the CLI
+
+For repeated use, clone the branch below. If you already have `curation/change2task`, enter that directory and start at the virtual environment step. You can copy the directory on its own, including its hidden `.cursor` folder.
+
+```bash
+git clone --branch pr-injector --single-branch https://github.com/microsoft/SWE-bench-Live.git
+cd SWE-bench-Live/curation/change2task
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+change2task doctor
+```
+
+The package includes construction, replay, verification and agent skills. Python 3.11+ works for the local demo. Use Python 3.12 for the two real examples. Run the remaining commands from this directory with the environment active. Pick a fresh output directory for each run.
+
+### Reproduce a real task
+
+Run either example in a [disposable environment](./docs/security-and-trusted-inputs.md) with network access.
+The CLI reads the bundled pair, downloads the pinned source, checks both hashes,
 installs dependencies in a temporary environment and runs the upstream tests twice per state.
 
 ```bash
@@ -71,23 +97,10 @@ change2task demo --example django
 
 Towncrier #603 exercises **4 target and 16 regression tests**.
 Django #14765 exercises **1 target and 32 regression tests**. Add `-o my-run`
-to keep a per-test report.
+to keep a per-test report. To try a real case directly from the checkout, run
+`bash scripts/quickstart.sh --example towncrier`. The [setup guide](./docs/dataset.md#replay-and-verify) covers package indexes and the pip fallback.
 
 [Run the offline demo](./docs/getting-started.md#save-and-replay-the-demo) · [Replay a task](./docs/dataset.md#replay-and-verify) · [Verification rules](./docs/method.md#shared-gates)
-
-## <img src="./assets/trilogy.svg" width="32" alt="">Environment Engineering for Coding Agents
-
-Environment engineering pairs a runnable project with a real developer request and a way to verify the result.
-
-<p align="center">
-  <a href="../../launch/"><img width="32%" src="./assets/trilogy/repolaunch.svg" alt="Part 1 · RepoLaunch. Build the project in a container and run its tests."></a>
-  <a href="#how-it-works"><img width="32%" src="./assets/trilogy/change2task.svg" alt="Part 2 · Change2Task · You are here. Turn merged pull requests into verified tasks."></a>
-  <a href="https://github.com/HarminChee/SWE-SessionSift/tree/main#environment-engineering-for-coding-agents"><img width="32%" src="./assets/trilogy/swe-sessionsift.svg" alt="Part 3 · SWE-SessionSift. Build tasks from developer sessions and study agent behavior."></a>
-</p>
-
-[**RepoLaunch**](../../launch/) can prepare a testable environment for multiple pull requests. Change2Task runs checks in the environment you provide and does not invoke RepoLaunch automatically. For each task, one patch recreates the problem on a newer revision and another restores the solution.
-
-**SWE-SessionSift** extracts tasks directly from developer sessions, including code edits, reviews, and diagnoses. The [SiftBench study](https://github.com/HarminChee/SWE-SessionSift/tree/main#siftbench) measures how completion rates change when agents receive the same information up front or over several turns.
 
 ## <img src="./assets/icons/git.svg" width="32" alt="">Launch from Git
 
@@ -115,7 +128,7 @@ For a merged public GitHub PR, use `--pr` with a local checkout that contains
 the merge and its parent. For example, set `TOWNCRIER_REPO` to the absolute path
 of a [Towncrier](https://github.com/twisted/towncrier) checkout and install
 its test dependencies. Preview PR #603 at the merge revision. Remove `--dry-run` to build it. For private repositories,
-use a local commit ID.
+use a local commit ID. If GitHub limits anonymous requests, add `--github-cli` to use a signed-in `gh` with a one-hour cache.
 
 ```bash
 PYTHONPATH=src change2task launch --repo "$TOWNCRIER_REPO" --pr 603 \
@@ -130,6 +143,7 @@ the second uses code mapping. Each row gets its own outcome.
 
 ```bash
 change2task demo -o .change2task/pricing-demo
+change2task batch --manifest examples/batch.jsonl --dry-run
 change2task batch --manifest examples/batch.jsonl -o .change2task/readme-batch
 ```
 
@@ -142,7 +156,7 @@ Change2Task can build many tasks in one working environment. It first tries
 Add [`--agent`](./docs/provider-configuration.md) to enable **agent reconstruction**
 if both local methods fail. All three routes share the same verification checks.
 
-[![Change2Task pipeline from the paper. A historical PR and a maintained revision feed three reconstruction routes, followed by lifecycle, scope and fidelity checks.](./assets/change2task-workflow.png)](./assets/change2task-workflow.png)
+[RepoLaunch](https://github.com/microsoft/RepoLaunch/tree/main) can prepare the test environment. Change2Task uses the environment you provide to produce two patches. One recreates the task and the other restores the solution. [SWE-SessionSift](https://github.com/HarminChee/SWE-SessionSift/tree/main#environment-engineering-for-coding-agents) extends this approach to developer sessions and studies how agents use information across turns.
 
 [Read the paper](https://arxiv.org/abs/2607.28591) · [Construction and verification](./docs/method.md)
 
@@ -153,7 +167,16 @@ if both local methods fail. All three routes share the same verification checks.
 Each of the [**900 pairs**](./datasets/) links a historical task to its reconstruction. The dataset
 covers **252 repositories** across bug fixing, feature addition, test generation,
 API migration and security repair.
-Inspect the bundled JSONL files directly.
+The checkout includes all five JSONL files. To download them separately, use the installed CLI in a fresh directory.
+
+```bash
+change2task download-data
+change2task inspect-data change2task-data --limit 3
+```
+
+Use `change2task download-data --source huggingface` to select the mirror. Both sources verify all files before creating `change2task-data/`.
+
+To inspect the bundled files from the checkout, run
 
 ```bash
 change2task inspect-data datasets \
@@ -172,7 +195,7 @@ change2task verify --data datasets --pair-id bug_fix::RQ2_VERIFIED_001 -o .chang
 ```
 
 [Two examples](./docs/dataset.md#replay-and-verify) include automatic environment
-setup. Other pairs require a local checkout and project dependencies. Use
+setup. Other embedded pairs require a local checkout and project dependencies. Use
 `--pytest` for reviewed pytest selectors or supply trusted commands.
 
 **860 pairs** include patches. The other 40 provide upstream references under
@@ -211,10 +234,12 @@ If Make is unavailable, run the [individual checks](./CONTRIBUTING.md#developmen
 
 ## <img src="./assets/icons/citation.svg" width="32" alt="">Citation
 
-[**Change2Task: From Repository Changes to Executable Coding Agent Tasks and Environments**](https://arxiv.org/abs/2607.28591)
+[**Change2Task: From Repository Changes to Executable Coding Agent Tasks and Environments**](https://arxiv.org/abs/2607.28591)<br>
+Haomin Qi, Xingliang Wang, Xuanqi Gao, Baihui Sang, Xin Zhang, Minghua Ma, Pengfei Gao, Yu Kang, Qingwei Lin, Saravan Rajmohan, Dongmei Zhang and Qi Zhang<br>
+*arXiv:2607.28591 · 2026*
 
 <details>
-<summary>Show BibTeX</summary>
+<summary><strong>Copy BibTeX</strong></summary>
 
 ```bibtex
 @article{qi2026change2task,

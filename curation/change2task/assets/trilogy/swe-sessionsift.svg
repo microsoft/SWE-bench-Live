@@ -1,37 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 178" width="300" height="178" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="160" viewBox="0 0 300 160" role="img" aria-labelledby="title desc">
   <title id="title">Part 3 · SWE-SessionSift</title>
-  <desc id="desc">Build tasks from sessions and study agent behavior.</desc>
+  <desc id="desc">Build tasks from real sessions and study agent performance.</desc>
   <style>
-    svg { --ink:#bd4e1a; --tint:#ffbb83; --wash:#fff4e9; --fg:#182434; --copy:#324253; --bg:#f8fafc; --edge:#cbd5df }
-    @media (prefers-color-scheme: dark) { svg { --ink:#ff9e62; --tint:#723b23; --wash:#452311; --fg:#f0f5fb; --copy:#c9d4e0; --bg:#161b22; --edge:#3d4754 } }
-    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: var(--fg) }
-    .label { font: bold 15px "SFMono-Regular", Consolas, monospace; letter-spacing: 1px; fill: var(--ink) }
-    .name { font-size: 25px; font-weight: 700; letter-spacing: -.5px }
-    .detail { font-size: 17px; fill: var(--copy) }
+    svg { --bg: white; --edge: #d0d7de; --accent: #596778; --copy: #414b57 }
+    .type { stroke: #182434 }
+    .track { stroke: #0969da }
+    .head { stroke: #008477 }
+    text { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-weight: 700 }
+    .part { fill: var(--accent); font-size: 15px; letter-spacing: 1.1px }
+    .copy { font: 400 16.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: var(--copy) }
     .compact { display: none }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #161b22; --edge: #3d4651; --accent: #9baaba; --copy: #d1d9e0 }
+      .type { stroke: #e6edf3 }
+      .track { stroke: #58a6ff }
+      .head { stroke: #39d5bc }
+    }
     @media (max-width: 209px) {
       .wide { display: none }
       .compact { display: inline }
-      .mark { transform: translate(27px, 14px) scale(1.3) }
+      .part { font-size: 28px; transform: translate(0, 11px) }
+      .copy { font-size: 25px }
       .frame { stroke-width: 3px }
-      .label { font-size: 29px }
-      .name { font-size: 33px }
-      .detail { font-size: 26px }
+      .wordmark { transform: translate(14.53px, 65.49px) scale(0.337) }
+      .link { transform: translate(-115px, -4px) scale(1.4); stroke-width: 3px }
     }
   </style>
-  <rect class="frame" x="3" y="3" width="294" height="172" rx="14" fill="var(--bg)" stroke="var(--edge)" stroke-width="1.5"/>
-  <g class="mark" transform="translate(20 16)" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M13 18V9q0-5 5-5h21q5 0 5 5v14q0 5-5 5v9l-9-9H18q-5 0-5-5Z" fill="var(--tint)"/><path d="M3 20q0-5 5-5h21q5 0 5 5v13q0 5-5 5H17l-9 7v-7q-5 0-5-5Z" fill="var(--wash)"/><path d="m12 26 4 4 8-8" stroke-width="3.2"/>
+  <rect class="frame" x="4" y="3" width="292" height="154" rx="13" fill="var(--bg)" stroke="var(--edge)" stroke-width="1.5"/>
+  <text class="part" x="23" y="32">PART 03</text>
+  <path class="link" d="M259 36l16-16m-14 0h14v14" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Wordmark: docs/assets/sessionsift-wordmark.svg -->
+  <g class="wordmark" transform="translate(21 54.27) scale(0.321)">
+    <g class="type" fill="none" stroke-width="12" stroke-linejoin="round">
+      <!-- SWE- -->
+      <path d="M58 35Q58 17 39 17H31Q13 17 13 33Q13 46 29 48L42 50Q59 52 59 66Q59 82 40 82H31Q12 82 12 64"/>
+      <path d="M74 12L85 81H93L109 36L125 81H133L144 12"/>
+      <path d="M206 18H162V81H207M162 49H201"/>
+      <path d="M219 55H251" stroke-width="10"/>
+      <!-- Session -->
+      <path d="M313 35Q313 17 294 17H286Q268 17 268 33Q268 46 284 48L297 50Q314 52 314 66Q314 82 295 82H286Q267 82 267 64"/>
+      <path d="M369 70Q368 82 351 82H348Q330 82 330 63V54Q330 35 349 35H351Q370 35 370 54V58H330"/>
+      <path d="M424 49Q424 35 408 35H402Q387 35 387 46Q387 55 399 57L411 59Q425 61 425 70Q425 82 409 82H403Q386 82 386 68"/>
+      <path d="M479 49Q479 35 463 35H457Q442 35 442 46Q442 55 454 57L466 59Q480 61 480 70Q480 82 464 82H458Q441 82 441 68"/>
+      <path d="M498 11V23M498 31V87"/>
+      <path d="M535 35H537Q557 35 557 55V62Q557 82 537 82H535Q515 82 515 62V55Q515 35 535 35Z"/>
+      <path d="M574 30V87M574 60Q574 35 595 35Q612 35 612 54V87"/>
+      <!-- ift -->
+      <path d="M701 11V23M701 31V87"/>
+      <path d="M730 87V31Q730 17 745 17H752M716 42H750"/>
+      <path d="M768 18V67Q768 82 783 82H792M755 41H792"/>
+    </g>
+    <!-- The S traces a developer session from the request to a checked task. -->
+    <g fill="none" stroke-width="10">
+      <path class="track" d="M678 26Q675 17 661 17H650Q632 17 632 33Q632 46 648 48L662 50Q680 52 680 66Q680 82 661 82H650Q637 82 634 73"/>
+      <circle class="track" cx="679" cy="34" r="7" stroke-width="6"/>
+      <circle class="head" cx="633" cy="65" r="7" stroke-width="6"/>
+    </g>
   </g>
-  <g class="wide">
-    <text class="label" x="80" y="46">PART 03</text>
-    <path d="M257 49l17-17m-14 0h14v14" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <text class="name" x="22" y="96">SWE-SessionSift</text>
-    <text class="detail" x="22" y="127">Build tasks from sessions<tspan x="22" dy="23">and study agent behavior.</tspan></text>
-  </g>
-  <g class="compact" text-anchor="middle">
-    <text class="label" x="187" y="56">PART 03</text>
-    <text class="name" x="150" y="112">SWE-SessionSift</text>
-    <text class="detail" x="150" y="151">Session tasks</text>
-  </g>
+  <text class="wide copy" x="23" y="113">Build tasks from real sessions<tspan x="23" dy="22">and study agent performance.</tspan></text>
+  <text class="compact copy" x="150" y="137" text-anchor="middle">Session tasks</text>
+<!-- Adapted from HarminChee/SWE-SessionSift (docs/assets).
+MIT License
+
+Copyright (c) 2026 SWE-SessionSift contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
 </svg>

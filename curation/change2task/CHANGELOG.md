@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Package construction and verification together, including the agent skill.
+- Run the demo with uvx or the temporary pip installer. Verify both distributions in CI.
+- Download pinned SWE-bench-Live or Hugging Face task pairs and keep explicit legacy revisions.
+- Support cached GitHub CLI lookups for merged PRs and a fresh pip environment if uv fails.
+
 ## 0.3.0
 
 - Reproduce Towncrier #603 and Django #14765 with `demo --example`.

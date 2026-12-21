@@ -4,23 +4,29 @@
 
 ## Install
 
-Use Python 3.11 or newer and Git on Linux, macOS, or Windows Subsystem for
-Linux (WSL). The construction ledger uses POSIX file locks. Start at the
-SWE-bench-Live repository root and keep both `curation/change2task` and
-[`evaluation/change2task`](../../../evaluation/change2task/README.md) in the checkout.
-Run the remaining examples from `curation/change2task` with the environment
-active. In a new shell, return to that directory and run `source .venv/bin/activate`.
-The evaluation modules are linked into the same package with relative symlinks.
+Use Git and Python 3.11+ on Linux, macOS or WSL. The construction ledger uses
+POSIX file locks. Python 3.12 supports both real examples.
+
+From the SWE-bench-Live root, run `bash curation/change2task/scripts/quickstart.sh`
+for a temporary pip installation and local demo. It selects `python3.12` when
+available, otherwise `python3`. Set `PYTHON` to select an interpreter.
+
+For a persistent installation, start at the root of the `pr-injector` branch.
+If you copied the standalone package directory, include its hidden `.cursor`
+folder and skip the first command.
 
 ```bash
 cd curation/change2task
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
 change2task --version
 change2task doctor
 change2task --help
 ```
+
+Run the remaining examples here with the environment active.
+In a new shell, return to this directory and run `source .venv/bin/activate`.
 
 For a non-editable install, use `python -m pip install .` in the same directory.
 The [real examples](dataset.md#replay-and-verify) use the bundled dataset when
@@ -73,6 +79,12 @@ The `--pr` option reads merge metadata from the public GitHub API for the local
 checkout's `origin`. It requires a merged PR, its merge or squash commit and
 the first parent in local history. It uses the PR title unless you pass `--statement`.
 A PR dry run makes this metadata request. A local commit works offline.
+
+Anonymous requests can hit the GitHub rate limit. With a signed-in GitHub CLI,
+add `--github-cli` to `launch` or `batch` to use `gh api` and its one-hour cache.
+The flag applies to the entire command. A manifest cannot enable it. Keep
+credentials out of test environments. To separate authenticated lookup from
+execution, record the merge SHA and run `launch SHA` in a clean environment.
 
 Set `TOWNCRIER_REPO` to the absolute path of a trusted `twisted/towncrier`
 checkout with the merge and its parent. With the project dependencies

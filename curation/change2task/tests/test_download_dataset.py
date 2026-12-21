@@ -55,7 +55,7 @@ def mock_downloads(
     revision: str = downloader.DEFAULT_REVISION,
 ) -> list[str]:
     requested: list[str] = []
-    prefix = f"{downloader.RAW_ROOT}/{revision}/datasets/"
+    prefix = f"{downloader.RAW_ROOT}/{revision}/curation/change2task/datasets/"
 
     def urlopen(url: str, timeout: int) -> io.BytesIO:
         assert url.startswith(prefix)
@@ -286,12 +286,13 @@ def test_legacy_layout_uses_the_same_pinned_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dataset_files: dict[str, bytes],
 ) -> None:
     revision = "929bf00a38af4936f537fe4934b15351ae608da0"
-    root = f"{downloader.RAW_ROOT}/{revision}"
+    root = f"{downloader.LEGACY_ROOT}/{revision}"
+    primary = f"{downloader.RAW_ROOT}/{revision}/curation/change2task/datasets/CHECKSUMS.sha256"
     requests = []
 
     def urlopen(url: str, timeout: int) -> io.BytesIO:
         requests.append(url)
-        if url == f"{root}/datasets/CHECKSUMS.sha256":
+        if url in (primary, f"{root}/datasets/CHECKSUMS.sha256"):
             raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
         assert url.startswith(f"{root}/data/v1/")
         return io.BytesIO(dataset_files[url.removeprefix(f"{root}/data/v1/")])
@@ -300,11 +301,12 @@ def test_legacy_layout_uses_the_same_pinned_commit(
     output = tmp_path / "legacy"
     count, _, pairs = downloader.download_dataset(output, revision)
     assert (count, pairs) == (len(dataset_files), 1)
-    assert requests[:2] == [
+    assert requests[:3] == [
+        primary,
         f"{root}/datasets/CHECKSUMS.sha256",
         f"{root}/data/v1/CHECKSUMS.sha256",
     ]
-    assert len(requests) == len(dataset_files) + 1
+    assert len(requests) == len(dataset_files) + 2
 
 
 def test_no_fallback_on_inventory_server_error(
@@ -316,10 +318,11 @@ def test_no_fallback_on_inventory_server_error(
         requests.append(url)
         raise urllib.error.HTTPError(url, 503, "Unavailable", None, None)
 
+    monkeypatch.setattr(downloader.time, "sleep", lambda _: None)
     monkeypatch.setattr(downloader.urllib.request, "urlopen", unavailable)
     with pytest.raises(downloader.DownloadError, match="503"):
         downloader.download_dataset(tmp_path / "dataset")
-    assert len(requests) == 1
+    assert requests == [f"{downloader.dataset_url()}/CHECKSUMS.sha256"] * 3
     assert not list(tmp_path.iterdir())
 
 
@@ -336,3 +339,30 @@ def test_help_runs_without_checkout_or_installed_packages(tmp_path: Path) -> Non
     assert "--output" in result.stdout
     assert "--revision" in result.stdout
     assert "never overwritten" in " ".join(result.stdout.split())
+
+
+def test_huggingface_snapshot_retries_same_file(tmp_path, monkeypatch, dataset_files):
+    root = f"{downloader.HF_ROOT}/{downloader.HF_REVISION}/datasets/"
+    attempts = []
+
+    def urlopen(url, timeout):
+        assert url.startswith(root)
+        attempts.append(url)
+        if len(attempts) == 1:
+            raise urllib.error.HTTPError(url, 502, "Bad Gateway", None, None)
+        return io.BytesIO(dataset_files[url.removeprefix(root)])
+
+    monkeypatch.setattr(downloader.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(downloader.time, "sleep", lambda _: None)
+    out = tmp_path / "hf"
+    assert downloader.main(["--source", "huggingface", "--output", str(out)]) == 0
+    assert attempts[:2] == [root + "CHECKSUMS.sha256"] * 2
+    assert (out / "manifest.json").read_bytes() == dataset_files["manifest.json"]
+
+
+def test_default_snapshot_never_falls_back_to_old_repository(tmp_path, monkeypatch):
+    requested = mock_downloads(monkeypatch, {})
+    with pytest.raises(downloader.DownloadError, match="404"):
+        downloader.download_dataset(tmp_path / "missing")
+    assert requested == ["CHECKSUMS.sha256"]
+    assert not list(tmp_path.iterdir())

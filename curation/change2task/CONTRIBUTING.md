@@ -5,9 +5,9 @@ documentation, and reproducibility work.
 
 ## Development setup
 
-Start at the SWE-bench-Live root with Python 3.11+ and Git. Keep the
-[verification modules](../../evaluation/change2task/README.md) in the same
-checkout. The editable install follows the relative symlinks in `src/change2task/`.
+Start at the SWE-bench-Live root with Python 3.11+ and Git. The standalone
+package owns the CLI and shared verification code. The [evaluation modules](../../evaluation/change2task/README.md)
+re-export that API. Keep these imports working when changing the package.
 
 ```bash
 cd curation/change2task
@@ -30,6 +30,11 @@ python scripts/validate_public_dataset.py datasets
 On systems with GNU coreutils, `sha256sum -c CHECKSUMS.sha256` also works
 inside `datasets/`. The inventory covers `datasets/README.md` as well as the
 task files. Refresh the affected entry after an intentional edit.
+
+Run `uv build` to build a source archive and a wheel from it. The
+[Change2Task workflow](../../.github/workflows/change2task.yml) tests both
+packages outside the checkout. Pushes to `pr-injector` and `main` and manual
+runs also verify the two network examples.
 
 ## Change guidelines
 

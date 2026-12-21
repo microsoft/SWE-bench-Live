@@ -15,15 +15,16 @@ and stay in `curation/change2task` with the environment active.
 
 ```bash
 cd curation/change2task
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
 ```
 
-The package uses relative symlinks to [the CLI](cli/replay_cmd.py),
-[replay](workflow/replay.py) and [the lifecycle validator](workflow/lifecycle.py)
-in `evaluation/change2task`. Keep both directories in the same checkout.
-Run all commands below from `curation/change2task`.
+The installed package includes [replay](../../curation/change2task/src/change2task/workflow/replay.py)
+and [lifecycle validation](../../curation/change2task/src/change2task/workflow/lifecycle.py).
+The [CLI](cli/replay_cmd.py) and [workflow modules](workflow/) here expose the same
+functions for SWE-bench-Live integrations. You can install the package from a copy of
+`curation/change2task` alone. Run the following commands from that directory.
 
 ## Check the plan offline
 

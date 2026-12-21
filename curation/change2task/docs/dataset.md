@@ -51,10 +51,17 @@ alongside the schema, manifest, dataset card, source and license inventories,
 notices, and audit. It verifies SHA-256 checksums before creating the final
 output directory and refuses to overwrite an existing directory.
 
-By default, it retrieves the v1 snapshot at commit
-`79f93cff90e59b603f4f89fe1882090cce1d1b93`. To select another published snapshot,
-pass its full RepoLaunch commit SHA with `--revision`. The local checkout
-has its own [dataset instructions](../datasets/README.md) and checksum inventory.
+Both commands default to the [SWE-bench-Live snapshot](https://github.com/microsoft/SWE-bench-Live/tree/e5ede6ea7cb0ea95472d45bd3c36dbae764971fd/curation/change2task/datasets).
+Pass `--source huggingface` to download the [Hugging Face snapshot](https://huggingface.co/datasets/HarminChee/Change2Task/tree/3570e901c96330b96c1033ee6dd1d1d13d0537a7/datasets).
+The five task files match byte for byte. Each snapshot has its own README and
+checksum inventory. Set `CHANGE2TASK_DATA_SOURCE=huggingface` to use the
+mirror for downloads and missing example files. Source archives still come
+from GitHub.
+
+To select another snapshot, pass its full commit SHA with `--revision`.
+For older RepoLaunch releases, use the GitHub source and the original SHA.
+Only an explicit older revision with a missing inventory triggers a lookup
+in RepoLaunch. Checksum failures stop the download.
 
 ## Read the data
 
@@ -132,6 +139,14 @@ change2task demo --example django -o .change2task/django
 The named examples verify the family file's SHA-256, fetch a pinned source
 archive and install test dependencies with uv or pip in a temporary
 environment. They download the family file if it is missing.
+
+By default, setup tries uv when available. If uv exits with an error or
+times out, setup reports the failure and retries with pip in a fresh
+environment. Set `CHANGE2TASK_INSTALLER=uv` or `CHANGE2TASK_INSTALLER=pip`
+to require one installer. Configure `UV_DEFAULT_INDEX` or `PIP_INDEX_URL`
+for the corresponding package index. Test failures never trigger a retry
+with a different installer.
+
 Use `--repo` with `verify` if GitHub changes the archive
 digest. The local repository must contain the recorded modern revision.
 

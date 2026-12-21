@@ -3,7 +3,7 @@ message: "If you use Change2Task, please cite the following paper."
 title: "Change2Task"
 type: software
 version: 0.3.0
-url: "https://github.com/microsoft/RepoLaunch/tree/change2task"
+url: "https://github.com/microsoft/SWE-bench-Live/tree/pr-injector/curation/change2task"
 authors:
   - family-names: Qi
     given-names: Haomin

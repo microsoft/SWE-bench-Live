@@ -28,7 +28,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
-    "pytest-asyncio>=0.23",
+    "pytest-asyncio>=0.24",
     "ruff>=0.4",
 ]
 
@@ -36,10 +36,13 @@ dev = [
 change2task = "change2task.cli.app:app"
 
 [project.urls]
-Homepage = "https://github.com/microsoft/RepoLaunch/tree/change2task"
+Homepage = "https://github.com/microsoft/SWE-bench-Live/tree/pr-injector/curation/change2task"
 Paper = "https://arxiv.org/abs/2607.28591"
-Repository = "https://github.com/microsoft/RepoLaunch/tree/change2task"
-Dataset = "https://github.com/microsoft/RepoLaunch/tree/change2task/datasets"
+Repository = "https://github.com/microsoft/SWE-bench-Live"
+Dataset = "https://github.com/microsoft/SWE-bench-Live/tree/pr-injector/curation/change2task/datasets"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/change2task", "/.cursor/skills/change2task", "/README.md", "/LICENSE"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/change2task"]
@@ -50,6 +53,7 @@ packages = ["src/change2task"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 target-version = "py311"

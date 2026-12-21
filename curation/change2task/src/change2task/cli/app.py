@@ -54,7 +54,7 @@ def doctor(
         settings = get_settings()
         git = subprocess.check_output(["git", "--version"], text=True, timeout=10).strip()
         typer.echo(git)
-        for tool in ("uv", "pytest", settings.l3_executable):
+        for tool in ("uv", "gh", "pytest", settings.l3_executable):
             typer.echo(f"{tool}  {shutil.which(tool) or 'not on PATH (optional)'}")
         if agent and (not settings.l3_max_attempts or not shutil.which(settings.l3_executable)):
             raise ValueError("L3 is disabled or its executable is unavailable.")

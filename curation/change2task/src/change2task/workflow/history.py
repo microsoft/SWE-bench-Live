@@ -46,8 +46,8 @@ def _git(root: Path, *args: str) -> str:
     return result.stdout.decode("utf-8")
 
 
-def merged_pr(repo: Path, number: int) -> tuple[str, str, str]:
-    """Resolve a public GitHub PR, without fetching objects or forwarding credentials."""
+def merged_pr(repo: Path, number: int, *, github_cli: bool = False) -> tuple[str, str, str]:
+    """Resolve a merged PR, optionally using GitHub CLI's login and response cache."""
     check_git_environment()
     if number < 1:
         raise ValueError("Use a positive GitHub PR number.")
@@ -60,12 +60,28 @@ def merged_pr(repo: Path, number: int) -> tuple[str, str, str]:
     if not match:
         raise ValueError("Use a public GitHub origin or specify a local source commit.")
     slug = match[1]
-    url = f"https://api.github.com/repos/{slug}/pulls/{number}"
+    endpoint = f"repos/{slug}/pulls/{number}"
     try:
-        with urllib.request.urlopen(url, timeout=30) as response:
-            data = json.load(response)
-    except (OSError, http.client.HTTPException, ValueError) as exc:
-        raise ValueError(f"Could not read {slug}#{number}. Use a local commit. {exc}") from exc
+        if github_cli:
+            gh = shutil.which("gh")
+            if not gh:
+                raise ValueError("Install and sign in to gh or use the local merge commit.")
+            result = subprocess.run(
+                [gh, "api", "--hostname", "github.com", "--cache", "1h", endpoint],
+                capture_output=True,
+                check=True,
+                timeout=30,
+            )
+            data = json.loads(result.stdout)
+        else:
+            url = f"https://api.github.com/{endpoint}"
+            with urllib.request.urlopen(url, timeout=30) as response:
+                data = json.load(response)
+    except (OSError, http.client.HTTPException, subprocess.SubprocessError, ValueError) as exc:
+        hint = "Check gh auth status" if github_cli else "Try --github-cli with an authenticated gh"
+        raise ValueError(
+            f"Could not read {slug}#{number}. {hint} or use a local merge commit. {exc}"
+        ) from exc
     if not isinstance(data, dict) or not data.get("merged_at"):
         raise ValueError("Expected a merged GitHub PR.")
     commit = data.get("merge_commit_sha")

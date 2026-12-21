@@ -30,7 +30,7 @@ SWE-bench-Live is the **first automatically-updating, multi-language and multi-o
 2. The **task-creation source code** for you to create your customized SWE tasks for large-scale agentic RFT/RL, each paired with an executable docker sandbox.
 
 ## 📰 News
-- **21/Dec/2026**: We are excited to introduce our new method to create SWE tasks: Change2Task ([arXiv:2607.28591](https://arxiv.org/abs/2607.28591)). Our original SWE-bench-Live method relies on the existing issues and PRs on GitHub, which limits task availability and diversity. Change2Task instead reverses historical code changes of a certain functionality to create feature requests / bugs from a complete repo, providing far more flexibility in task creation. For details please refer to [curation/change2task/README.md](curation/change2task/README.md).
+- **21/Dec/2026**: [Change2Task](./curation/change2task/README.md) turns merged pull requests into executable coding tasks on maintained revisions. [Try the demo](#try-change2task) · [Browse 900 task pairs](https://huggingface.co/datasets/HarminChee/Change2Task) · [Paper](https://arxiv.org/abs/2607.28591)
 - **25/Sep/2026**: Congratulations! Our second paper RepoLaunch ([arxiv:2603.05026](https://arxiv.org/abs/2603.05026)) is accepted as a poster paper by **NeurIPS 2026 Main Conference**!
 - **21/Aug/2026**: Today, [SWE-bench-Live/MultiLang](https://huggingface.co/datasets/SWE-bench-Live/MultiLang) has grown to 1077 task instances, covering 431 repositories and 8 languages, with each language split containing more than 100 instances! [SWE-bench-Live/Windows](https://huggingface.co/datasets/SWE-bench-Live/Windows) has grown to 66 instances covering 48 repos and 9 languages. For this update we take an improved strategy suggested by RepoLaunch's users to build&test the repos: only one commit for each repo is selected for RepoLaunch to build&test; after RepoLaunch completes that commit, other commits of the same repo in the dataset is git-checked out directly from the built image, and the RepoLaunch extracted commands and parsers are re-used. This method achieves >=98% success with 82% savings on LM API cost and 78% savings on Docker image storage space when creating execution environments for 856 GitHub issues from 93 repos. See [Development.md](./Development.md#execution-environment-setup-with-repolaunch).
 <details>
@@ -44,15 +44,28 @@ SWE-bench-Live is the **first automatically-updating, multi-language and multi-o
 
 ## 🚀 Set Up
 
-### Pre-installation
+### Try Change2Task
+
+With Git and [uv](https://docs.astral.sh/uv/), run a local example on Linux, macOS or WSL. The first run downloads the CLI. The example needs no Docker, API key or model.
+
+```bash
+uvx --python 3.12 --from 'git+https://github.com/microsoft/SWE-bench-Live.git@pr-injector#subdirectory=curation/change2task' change2task demo
+```
+
+The demo recreates a pricing bug, checks that its test fails, then restores the fix. From a local checkout, run `bash curation/change2task/scripts/quickstart.sh` to use Python and pip instead of uv. [Install the CLI](./curation/change2task/README.md#install-the-cli) to build tasks from your own Git history.
+
+### SWE-bench-Live benchmark setup
+
+The following steps install the benchmark evaluator and RepoLaunch. For Change2Task alone, use the command above.
+
 Prepare:
 - Git
 - Python=3.12
 - Docker
 
-### Dependency Installation
+#### Dependency installation
 ```bash
-git clone https://github.com/microsoft/SWE-bench-Live --recursive
+git clone --recursive --branch pr-injector https://github.com/microsoft/SWE-bench-Live.git
 cd SWE-bench-Live
 pip install -e . ./launch/
 ```
@@ -104,25 +117,28 @@ In SWE-bench-Live, we propose an automated pipeline for curating SWE-bench-like 
 
 ### RepoLaunch
 
-We addresses the bottleneck of setting up execution environments by automating the process through an LLM-based agentic tool – [RepoLaunch](https://github.com/microsoft/RepoLaunch). It can deliver a testable containerized environment for any given GitHub repository, thereby enabling test-based evaluation in SWE-bench-Live. 
+[RepoLaunch](https://github.com/microsoft/RepoLaunch) builds containerized test environments for GitHub repositories. SWE-bench-Live uses these environments to evaluate agent patches.
 
 ### Change2Task: Creating Tasks by Reversing Historical Changes
 
-We introduce a new task creation method, Change2Task ([arXiv:2607.28591](https://arxiv.org/abs/2607.28591)). Our original SWE-bench-Live method relies on the native issues and PRs on GitHub, which limits task availability and diversity. 
+[Change2Task](./curation/change2task/README.md) uses the history of a working repository to create tasks for coding agents. A merged PR supplies the intended behavior. Multiple tasks can share the same maintained revision and test environment.
 
-Change2Task instead:
-- Read historical commits and pull requests;
-- Reverse historical changes on a modern codebase to create a task;
-- Use the restoration patch as the gold solution;
-- Validate the task using existing `FAIL_TO_PASS` and `PASS_TO_PASS` tests.
+1. **Reconstruct the task.** Reverse the patch or map the changed code to its current location. Optional agent reconstruction handles changes that neither step can apply.
+2. **Verify the behavior.** Target tests must pass on the healthy revision, fail on the task and pass again after restoration. Regression tests must pass throughout.
+3. **Use the result.** Export a challenge for an agent or replay a published task pair. Keep the restoration patch and verification evidence separate from the agent's input.
 
 <p align="center">
-  <a href="https://github.com/microsoft/RepoLaunch"><img width="32%" src="./assets/repolaunch.svg" alt="Part 1 · RepoLaunch. Build the project in a container and run its tests."></a>
-  <a href="./curation/change2task/README.md"><img width="32%" src="./assets/change2task.svg" alt="Part 2 · Change2Task. Turn merged pull requests into verified tasks."></a>
-  <a href="https://github.com/HarminChee/SWE-SessionSift/tree/main#environment-engineering-for-coding-agents"><img width="32%" src="./assets/swe-sessionsift.svg" alt="Part 3 · SWE-SessionSift. Build tasks from developer sessions and study agent behavior."></a>
+  <a name="environment-engineering-for-coding-agents"></a>
+  <strong>Environment Engineering for Coding&nbsp;Agents</strong> <sub>·&nbsp;Part&nbsp;2&nbsp;of&nbsp;3</sub>
 </p>
 
-For details please refer to [curation/change2task/README.md](curation/change2task/README.md).
+<p align="center">
+  <a href="https://github.com/microsoft/RepoLaunch/tree/main"><img width="32%" src="./assets/repolaunch.svg" alt="Part 1 · RepoLaunch. Set up dependencies, build the project, and run its tests."></a>
+  <a href="./curation/change2task/README.md#how-it-works"><img width="32%" src="./assets/change2task.svg" alt="Part 2 · Change2Task · You are here. Turn merged pull requests into executable tasks with patches."></a>
+  <a href="https://github.com/HarminChee/SWE-SessionSift/tree/main#environment-engineering-for-coding-agents"><img width="32%" src="./assets/swe-sessionsift.svg" alt="Part 3 · SWE-SessionSift. Build tasks from real sessions and study agent performance."></a>
+</p>
+
+[Launch from Git](./curation/change2task/README.md#launch-from-git) · [Batch construction](./curation/change2task/docs/getting-started.md#batch-construction) · [Replay and verify](./evaluation/change2task/README.md) · [Public dataset](https://huggingface.co/datasets/HarminChee/Change2Task)
 
 ### Collaboration
 

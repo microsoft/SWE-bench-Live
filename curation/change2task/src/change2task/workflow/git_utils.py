@@ -55,7 +55,8 @@ async def run_process(
 
     started = time.monotonic()
     env = os.environ.copy()
-    for name in unset_environment or ():
+    # PR lookup runs separately. Keep GitHub CLI credentials out of task processes.
+    for name in ("GH_TOKEN", "GITHUB_TOKEN", *(unset_environment or ())):
         env.pop(name, None)
     if environment:
         env.update(environment)

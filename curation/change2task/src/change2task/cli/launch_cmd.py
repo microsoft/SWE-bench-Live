@@ -17,6 +17,10 @@ from change2task.cli.build_case_cmd import configured_builder
 from change2task.workflow.history import case_from_commit, merged_pr
 from change2task.workflow.models import ConstructionOutcome, TaskCase, TaskFamily
 
+GitHubCLI = Annotated[
+    bool, typer.Option("--github-cli", help="Look up PRs via gh api with a one-hour cache.")
+]
+
 
 class LaunchRequest(BaseModel):
     """One trusted JSONL line, also used by the single-change command."""
@@ -33,7 +37,7 @@ class LaunchRequest(BaseModel):
     evaluation_paths: list[str] = Field(default_factory=list)
     statement: str | None = None
 
-    def prepare(self) -> TaskCase:
+    def prepare(self, *, github_cli: bool = False) -> TaskCase:
         if self.revision is not None and not self.revision.strip():
             raise ValueError("Empty source revision.")
         source = self.revision or "HEAD"
@@ -42,7 +46,7 @@ class LaunchRequest(BaseModel):
         if self.pr is not None:
             if self.revision is not None:
                 raise ValueError("Choose a source commit or --pr, not both.")
-            source, pr_title, pr_id = merged_pr(self.repo, self.pr)
+            source, pr_title, pr_id = merged_pr(self.repo, self.pr, github_cli=github_cli)
             title = title or pr_title
         case = case_from_commit(
             self.repo,
@@ -72,6 +76,7 @@ def _build(repo: Path, case: TaskCase, output: Path, agent: bool) -> Constructio
 def launch(
     revision: Annotated[str | None, typer.Argument(help="Source commit (default HEAD).")] = None,
     pr: Annotated[int | None, typer.Option(min=1, help="Merged PR on GitHub origin.")] = None,
+    github_cli: GitHubCLI = False,
     evaluation_path: Annotated[
         list[str] | None, typer.Option(help="Solver output path. Repeat for more.")
     ] = None,
@@ -119,7 +124,7 @@ def launch(
             paths=path or [],
             evaluation_paths=evaluation_path or [],
             statement=statement,
-        ).prepare()
+        ).prepare(github_cli=github_cli)
         if case.evaluation_allowed_paths:
             typer.echo(f"Solver paths  {', '.join(case.evaluation_allowed_paths)}")
         typer.echo(f"{case.family.value}  {case.source_commit[:12]} → {case.modern_commit[:12]}")
@@ -152,10 +157,12 @@ def launch(
     typer.echo(f"Verified task and restoration patches saved in {output / 'outcome.json'}")
 
 
-def _batch_item(line: str, base: Path, output: Path | None, agent: bool) -> dict:
+def _batch_item(
+    line: str, base: Path, output: Path | None, agent: bool, github_cli: bool
+) -> dict:
     request = LaunchRequest.model_validate_json(line)
     request.repo = (base / request.repo).resolve()
-    case = request.prepare()
+    case = request.prepare(github_cli=github_cli)
     row = {
         "case_id": case.case_id,
         "source": case.source_commit,
@@ -191,6 +198,7 @@ def batch(
         bool, typer.Option("--dry-run", help="Validate plans without writing.")
     ] = False,
     agent: Annotated[bool, typer.Option("--agent", help="Allow L3 for every row.")] = False,
+    github_cli: GitHubCLI = False,
 ) -> None:
     """Build changes sequentially. Relative repo paths are relative to the manifest."""
     counts = {"planned": 0, "accepted": 0, "rejected": 0, "error": 0}
@@ -208,7 +216,7 @@ def batch(
                     typer.echo(f"Batch  {output}")
                 folder = None if dry_run or output is None else output / f"{number:06}"
                 try:
-                    result = _batch_item(line, manifest.parent, folder, agent)
+                    result = _batch_item(line, manifest.parent, folder, agent, github_cli)
                 except ValidationError as exc:
                     problem = exc.errors(include_input=False, include_url=False)[0]
                     result = {"status": "error", "reason": f"{problem['loc']} {problem['msg']}"}

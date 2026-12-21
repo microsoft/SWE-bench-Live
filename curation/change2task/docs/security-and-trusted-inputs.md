@@ -23,7 +23,10 @@ The export still contains the project's own files and tests. Review these
 before exposing them to a solver. `verify` with explicit commands, `launch`,
 and `batch` run trusted local tools with the caller's environment. Use a
 disposable environment without credentials. Review every manifest line.
-The GitHub PR lookup reads public metadata without a token.
+By default, PR lookup reads public metadata anonymously. The optional
+`--github-cli` flag uses the GitHub CLI login and cache. Task subprocesses
+drop inherited `GH_TOKEN` and `GITHUB_TOKEN` values. Use a separate clean
+account or container to keep local credential stores out of reach.
 
 The two named examples verify pinned source and family file digests. They
 install project dependencies in a temporary environment. Their test processes

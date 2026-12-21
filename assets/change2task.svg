@@ -1,37 +1,111 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 178" width="300" height="178" role="img" aria-labelledby="title desc">
-  <title id="title">Part 2 · Change2Task</title>
-  <desc id="desc">Turn merged pull requests into verified coding tasks.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="160" viewBox="0 0 300 160" role="img" aria-labelledby="title desc">
+  <title id="title">Part 2 · Change2Task · You are here</title>
+  <desc id="desc">Turn merged pull requests into executable tasks with patches.</desc>
   <style>
-    svg { --ink:#007265; --tint:#84dbbf; --wash:#f6fffc; --fg:#182434; --copy:#324253; --bg:#f8fafc; --edge:#cbd5df }
-    @media (prefers-color-scheme: dark) { svg { --ink:#54dfbb; --tint:#166551; --wash:#113b33; --fg:#f0f5fb; --copy:#c9d4e0; --bg:#161b22; --edge:#3d4754 } }
-    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: var(--fg) }
-    .label { font: bold 15px "SFMono-Regular", Consolas, monospace; letter-spacing: 1px; fill: var(--ink) }
-    .name { font-size: 25px; font-weight: 700; letter-spacing: -.5px }
-    .detail { font-size: 17px; fill: var(--copy) }
+    svg { --bg: #edf6ff; --edge: #0969da; --accent: #095db8; --copy: #243e58 }
+    .type { stroke: #182434 }
+    .track { stroke: #0969da }
+    .head { stroke: #008477 }
+    text { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-weight: 700 }
+    .part { fill: var(--accent); font-size: 15px; letter-spacing: 1.1px }
+    .copy { font: 400 16.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: var(--copy) }
     .compact { display: none }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #11263d; --edge: #58a6ff; --accent: #82bdff; --copy: #dcecfb }
+      .type { stroke: #e6edf3 }
+      .track { stroke: #58a6ff }
+      .head { stroke: #39d5bc }
+    }
     @media (max-width: 209px) {
       .wide { display: none }
       .compact { display: inline }
-      .mark { transform: translate(27px, 14px) scale(1.3) }
-      .frame { stroke-width: 3px }
-      .label { font-size: 29px }
-      .name { font-size: 33px }
-      .detail { font-size: 26px }
+      .part { font-size: 28px; transform: translate(0, 11px) }
+      .copy { font-size: 25px }
+      .frame { stroke-width: 5px }
+      .wordmark { transform: translate(24.22px, 62.89px) scale(0.39) }
     }
   </style>
-  <rect class="frame" x="3" y="3" width="294" height="172" rx="14" fill="var(--bg)" stroke="var(--edge)" stroke-width="1.5"/>
-  <g class="mark" transform="translate(20 16)" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M11 14v20m26 0V21c0-7-4-10-10-10h-5m6-6-6 6 6 6" stroke-width="3.6"/><circle cx="11" cy="10" r="5.3" fill="var(--tint)"/><circle cx="11" cy="38" r="5.3" fill="var(--wash)"/><circle cx="37" cy="38" r="5.3" fill="var(--tint)"/>
-  </g>
+  <rect class="frame" x="4" y="3" width="292" height="154" rx="13" fill="var(--bg)" stroke="var(--edge)" stroke-width="2.6"/>
+  <text class="part" x="23" y="32">PART 02</text>
   <g class="wide">
-    <text class="label" x="80" y="46">PART 02</text>
-    <path d="M257 49l17-17m-14 0h14v14" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <text class="name" x="22" y="96">Change2Task</text>
-    <text class="detail" x="22" y="127">Turn merged pull requests<tspan x="22" dy="23">into verified coding tasks.</tspan></text>
+    <rect x="161" y="15" width="117" height="24" rx="12" fill="var(--accent)"/>
+    <text x="219.5" y="31.5" font-size="13" text-anchor="middle" fill="var(--bg)">YOU ARE HERE</text>
   </g>
-  <g class="compact" text-anchor="middle">
-    <text class="label" x="187" y="56">PART 02</text>
-    <text class="name" x="150" y="112">Change2Task</text>
-    <text class="detail" x="150" y="151">Tasks from PRs</text>
+  <g class="compact" fill="var(--accent)">
+    <circle cx="257" cy="33" r="19" opacity=".18"/>
+    <circle cx="257" cy="33" r="10"/>
   </g>
+  <!-- Wordmark: https://github.com/microsoft/RepoLaunch/blob/change2task/assets/change2task-wordmark.svg -->
+  <g class="wordmark" transform="translate(21 53.34) scale(0.34)">
+    <g class="type" fill="none" stroke-width="12" stroke-linejoin="round">
+      <!-- Change -->
+      <path d="M57 36V33Q57 17 40 17H29Q11 17 11 36V63Q11 82 29 82H40Q57 82 57 66V63"/>
+      <path d="M75 11V87M75 60Q75 35 96 35Q112 35 112 54V87"/>
+      <path d="M129 49Q129 35 146 35H150Q167 35 167 51V87M167 57H144Q128 57 128 70Q128 82 143 82Q167 82 167 61"/>
+      <path d="M186 30V87M186 60Q186 35 207 35Q223 35 223 54V87"/>
+      <path d="M278 30V86Q278 103 260 103H241M278 56Q278 35 258 35Q239 35 239 55V61Q239 80 258 80Q278 80 278 59"/>
+      <path d="M333 70Q332 82 315 82H312Q294 82 294 63V54Q294 35 313 35H315Q334 35 334 54V58H294"/>
+    </g>
+    <g class="type" fill="none" stroke-width="12" stroke-linejoin="round" transform="translate(14)">
+      <!-- Task -->
+      <path d="M420 18H475M447.5 18V87"/>
+      <path d="M473 49Q473 35 490 35H494Q511 35 511 51V87M511 57H488Q472 57 472 70Q472 82 487 82Q511 82 511 61"/>
+      <path d="M565 49Q565 35 549 35H543Q528 35 528 46Q528 55 540 57L552 59Q566 61 566 70Q566 82 550 82H544Q527 82 527 68"/>
+      <path d="M582 11V87M582 65L615 33M595 52L619 84"/>
+    </g>
+    <!-- A commit graph traces the numeral 2. -->
+    <g fill="none" stroke-width="10">
+      <path class="track" d="M359 29Q361 18 374 18H392Q407 18 407 33Q407 42 396 48L368 63Q358 68 358 81H397"/>
+      <circle class="track" cx="358" cy="37" r="7" stroke-width="6"/>
+      <circle class="head" cx="406" cy="81" r="7" stroke-width="6"/>
+    </g>
+  </g>
+  <text class="wide copy" x="23" y="113">Turn merged pull requests into<tspan x="23" dy="22">executable tasks with patches.</tspan></text>
+  <text class="compact copy" x="150" y="137" text-anchor="middle">Tasks from PRs</text>
+  <!--
+    MIT License
+
+    Copyright (c) Microsoft Corporation.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE
+  -->
+<!-- Adapted from HarminChee/SWE-SessionSift (docs/assets).
+MIT License
+
+Copyright (c) 2026 SWE-SessionSift contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
 </svg>
