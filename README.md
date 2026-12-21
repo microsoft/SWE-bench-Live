@@ -29,13 +29,18 @@ SWE-bench-Live is the **first automatically-updating, multi-language and multi-o
 1. The **evaluation script** to evaluate the prediction patches of your agent on our public huggingface datasets: _SWE-bench-Live/SWE-bench-Live (Python)_, _SWE-bench-Live/MultiLang_ and _SWE-bench-Live/Windows_. 
 2. The **task-creation source code** for you to create your customized SWE tasks for large-scale agentic RFT/RL, each paired with an executable docker sandbox.
 
-## News
+## 📰 News
+- **21/Dec/2026**: We are excited to introduce our new method to create SWE tasks: Change2Task ([arXiv:2607.28591](https://arxiv.org/abs/2607.28591)). Our original SWE-bench-Live method relies on the existing issues and PRs on GitHub, which limits task availability and diversity. Change2Task instead reverses historical code changes of a certain functionality to create feature requests / bugs from a complete repo, providing far more flexibility in task creation. For details please refer to [curation/change2task/README.md](curation/change2task/README.md).
 - **25/Sep/2026**: Congratulations! Our second paper RepoLaunch ([arxiv:2603.05026](https://arxiv.org/abs/2603.05026)) is accepted as a poster paper by **NeurIPS 2026 Main Conference**!
 - **21/Aug/2026**: Today, [SWE-bench-Live/MultiLang](https://huggingface.co/datasets/SWE-bench-Live/MultiLang) has grown to 1077 task instances, covering 431 repositories and 8 languages, with each language split containing more than 100 instances! [SWE-bench-Live/Windows](https://huggingface.co/datasets/SWE-bench-Live/Windows) has grown to 66 instances covering 48 repos and 9 languages. For this update we take an improved strategy suggested by RepoLaunch's users to build&test the repos: only one commit for each repo is selected for RepoLaunch to build&test; after RepoLaunch completes that commit, other commits of the same repo in the dataset is git-checked out directly from the built image, and the RepoLaunch extracted commands and parsers are re-used. This method achieves >=98% success with 82% savings on LM API cost and 78% savings on Docker image storage space when creating execution environments for 856 GitHub issues from 93 repos. See [Development.md](./Development.md#execution-environment-setup-with-repolaunch).
+<details>
+<summary>Older news</summary>
+
 - **08/Mar/2026**: SWE-bench-Live/Windows has been released along with the leaderboard, evaluating LLM's ability to resolve Windows-specific implementation and take actions in powershell. Newest paper on the multi-language and multi-os SWE task sets is available at [RepoLaunch: Automating Build and Management of Code Repositories across Languages and Platforms](https://arxiv.org/abs/2603.05026).
 - **01/Jan/2026**: SWE-bench-Live/Multi-Language with the leaderboard has been released. Merged into main. Supported languages: C/C++, C#, Java, TS/JS, Go, Rust. For old source code SWE-bench-Live/SWE-bench-Live (Python-only, the NIPS paper version), refer to [python-only branch](https://github.com/microsoft/SWE-bench-Live/tree/python-only).
 - **17/Sep/2025**: Dataset updated (through 08/2025)! We’ve finalized the update process for huggingface dataset SWE-bench-Live/SWE-bench-Live (Python tasks): **Each month, we will add 50 newly verified, high-quality issues to the dataset test split**. The `lite` and `verified` splits will remain frozen, ensuring fair leaderboard comparisons and keeping evaluation costs manageable. To access all the latest issues, please refer to the `full` split!
 
+</details>
 
 ## 🚀 Set Up
 
@@ -85,9 +90,9 @@ Thank you for your interest in submitting the success rate of your agent/model t
 
 ## 🐳 Development
 
-If you would like to create your own SWE task instances with executable sandboxes, please follow [Development.md](./Development.md).
+If you would like to create your own SWE task instances with executable sandboxes from native GitHub issues, please follow [Development.md](./Development.md).
 
-### Dataset Curation
+### Dataset Curation from Real-World GitHub Issues
 
 In SWE-bench-Live, we propose an automated pipeline for curating SWE-bench-like dataset.
 
@@ -100,6 +105,24 @@ In SWE-bench-Live, we propose an automated pipeline for curating SWE-bench-like 
 ### RepoLaunch
 
 We addresses the bottleneck of setting up execution environments by automating the process through an LLM-based agentic tool – [RepoLaunch](https://github.com/microsoft/RepoLaunch). It can deliver a testable containerized environment for any given GitHub repository, thereby enabling test-based evaluation in SWE-bench-Live. 
+
+### Change2Task: Creating Tasks by Reversing Historical Changes
+
+We introduce a new task creation method, Change2Task ([arXiv:2607.28591](https://arxiv.org/abs/2607.28591)). Our original SWE-bench-Live method relies on the native issues and PRs on GitHub, which limits task availability and diversity. 
+
+Change2Task instead:
+- Read historical commits and pull requests;
+- Reverse historical changes on a modern codebase to create a task;
+- Use the restoration patch as the gold solution;
+- Validate the task using existing `FAIL_TO_PASS` and `PASS_TO_PASS` tests.
+
+<p align="center">
+  <a href="https://github.com/microsoft/RepoLaunch"><img width="32%" src="./assets/repolaunch.svg" alt="Part 1 · RepoLaunch. Build the project in a container and run its tests."></a>
+  <a href="./curation/change2task/README.md"><img width="32%" src="./assets/change2task.svg" alt="Part 2 · Change2Task. Turn merged pull requests into verified tasks."></a>
+  <a href="https://github.com/HarminChee/SWE-SessionSift/tree/main#environment-engineering-for-coding-agents"><img width="32%" src="./assets/swe-sessionsift.svg" alt="Part 3 · SWE-SessionSift. Build tasks from developer sessions and study agent behavior."></a>
+</p>
+
+For details please refer to [curation/change2task/README.md](curation/change2task/README.md).
 
 ### Collaboration
 
@@ -130,6 +153,18 @@ If you refer to the automated build and test tool _RepoLaunch_, SWE benchmarking
   author={Kenan Li and Rongzhi Li and Linghao Zhang and Qirui Jin and Liao Zhu and Xiaosong Huang and Geng Zhang and Yikai Zhang and Shilin He and Chengxing Xie and Xin Zhang and Zijian Jin and Bowen Li and Chaoyun Zhang and Yu Kang and Yufan Huang and Elsie Nallipogu and Saravan Rajmohan and Qingwei Lin and Dongmei Zhang},
   journal={arXiv preprint arXiv:2603.05026},
   year={2026}
+}
+```
+
+If you refer to the SWE task creation method Change2Task, which creates tasks by reversing historical changes in a working repository, or its dataset, please cite
+
+```bibtex
+@article{qi2026change2task,
+  title={{Change2Task}: From Repository Changes to Executable Coding Agent Tasks and Environments},
+  author={Haomin Qi and Xingliang Wang and Xuanqi Gao and Baihui Sang and Xin Zhang and Minghua Ma and Pengfei Gao and Yu Kang and Qingwei Lin and Saravan Rajmohan and Dongmei Zhang and Qi Zhang},
+  journal={arXiv preprint arXiv:2607.28591},
+  year={2026},
+  url={https://arxiv.org/abs/2607.28591}
 }
 ```
 

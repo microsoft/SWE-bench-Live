@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 178" width="300" height="178" role="img" aria-labelledby="title desc">
+  <title id="title">Part 1 · RepoLaunch · You are here</title>
+  <desc id="desc">Set up a working environment and run the project’s tests.</desc>
+  <style>
+    svg { --ink:#0969da; --tint:#b7d7ff; --wash:#eaf3ff; --fg:#182434; --copy:#324253; --bg:#eaf3ff; --edge:var(--ink) }
+    @media (prefers-color-scheme: dark) { svg { --ink:#69b6ff; --tint:#1d4a78; --wash:#173658; --fg:#f0f5fb; --copy:#c9d4e0; --bg:#102744; --edge:var(--ink) } }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: var(--fg) }
+    .label { font: bold 15px "SFMono-Regular", Consolas, monospace; letter-spacing: 1px; fill: var(--ink) }
+    .name { font-size: 25px; font-weight: 700; letter-spacing: -.5px }
+    .detail { font-size: 17px; fill: var(--copy) }
+    .compact { display: none }
+    @media (max-width: 209px) {
+      .wide { display: none }
+      .compact { display: inline }
+      .mark { transform: translate(27px, 14px) scale(1.3) }
+      .frame { stroke-width: 5px }
+      .label { font-size: 29px }
+      .name { font-size: 33px }
+      .detail { font-size: 26px }
+    }
+  </style>
+  <rect class="frame" x="3" y="3" width="294" height="172" rx="14" fill="var(--bg)" stroke="var(--edge)" stroke-width="2.5"/>
+  <g class="mark" transform="translate(20 16)" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m6 14 18-9 18 9-18 9z" fill="var(--wash)"/><path d="M6 14v21l18 9V23z" fill="var(--tint)"/><path d="M24 23v21l18-9V14z" fill="var(--ink)"/><path d="m11 23 4 5-4 2m6 2 3 1.5"/><path d="m29 33 3 1 5-10" stroke="var(--bg)"/>
+  </g>
+  <g class="wide">
+    <text class="label" x="80" y="46">PART 01</text>
+    <rect x="173" y="27" width="104" height="25" rx="5" fill="var(--ink)"/>
+    <text x="225" y="44.5" text-anchor="middle" style="font:bold 13px monospace;fill:var(--bg)">YOU ARE HERE</text>
+    <text class="name" x="22" y="96">RepoLaunch</text>
+    <text class="detail" x="22" y="127">Set up a working environment<tspan x="22" dy="23">and run the project’s tests.</tspan></text>
+  </g>
+  <g class="compact" text-anchor="middle">
+    <text class="label" x="187" y="56">PART 01</text>
+    <text class="name" x="150" y="112">RepoLaunch</text>
+    <text class="detail" x="150" y="151">Build and test</text>
+  </g>
+</svg>
