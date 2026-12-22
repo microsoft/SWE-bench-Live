@@ -4,7 +4,9 @@ import argparse
 import json
 import logging
 import os
+import re
 from typing import Optional
+from unidiff import PatchSet
 # import sys
 # sys.path.append("../")
 from utils import (
@@ -97,6 +99,25 @@ def has_test_patch(instance: dict) -> bool:
     return True
 
 
+def test_not_in_added_lines_of_solution_patch(instance: dict) -> bool:
+    """
+    fixes #121: Path-based splitting can leave inline tests in Rust source files.
+    """
+    if ".rs" in instance["patch"]:
+        for file in PatchSet(instance["patch"]):
+            if file.path.endswith(".rs") and re.search(
+                r"^\+[ \t]*#\[[^\]\n]*test[^\]\n]*\]", str(file), re.MULTILINE
+            ):
+                return False
+    return True
+
+
+def passes_test_patch_checks(instance: dict) -> bool:
+    has_tests = has_test_patch(instance)
+    clean_solution = test_not_in_added_lines_of_solution_patch(instance)
+    return has_tests and clean_solution
+
+
 def main(pr_file: str, output: str, token: Optional[str] = None):
     """
     Main thread for creating task instances from pull requests
@@ -135,7 +156,7 @@ def main(pr_file: str, output: str, token: Optional[str] = None):
                 seen_prs.add(instance_id)
                 if is_valid_instance(pr):
                     completed += 1
-                    if has_test_patch(pr):
+                    if passes_test_patch_checks(pr):
                         with_tests += 1
     logger.info(f"Will skip {len(seen_prs)} pull requests that have already been inspected")
 
@@ -177,7 +198,7 @@ def main(pr_file: str, output: str, token: Optional[str] = None):
                             json.dumps(instance), end="\n", flush=True, file=all_output
                         )  # write all instances to a separate file
                         completed += 1
-                        if has_test_patch(instance):
+                        if passes_test_patch_checks(instance):
                             # If has test suite, write to output file
                             print(json.dumps(instance), end="\n", flush=True, file=output)
                             with_tests += 1
