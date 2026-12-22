@@ -44,28 +44,18 @@ SWE-bench-Live is the **first automatically-updating, multi-language and multi-o
 
 ## 🚀 Set Up
 
-### Try Change2Task
-
-With Git and [uv](https://docs.astral.sh/uv/), run a local example on Linux, macOS or WSL. The first run downloads the CLI. The example needs no Docker, API key or model.
-
-```bash
-uvx --python 3.12 --from 'git+https://github.com/microsoft/SWE-bench-Live.git@pr-injector#subdirectory=curation/change2task' change2task demo
-```
-
-The demo recreates a pricing bug, checks that its test fails, then restores the fix. From a local checkout, run `bash curation/change2task/scripts/quickstart.sh` to use Python and pip instead of uv. [Install the CLI](./curation/change2task/README.md#install-the-cli) to build tasks from your own Git history.
-
 ### SWE-bench-Live benchmark setup
 
-The following steps install the benchmark evaluator and RepoLaunch. For Change2Task alone, use the command above.
+The following steps install the benchmark evaluator and the benchmark creator (including [RepoLaunch](https://github.com/microsoft/RepoLaunch)).
 
-Prepare:
+#### Pre-installation 
 - Git
 - Python=3.12
 - Docker
 
 #### Dependency installation
 ```bash
-git clone --recursive --branch pr-injector https://github.com/microsoft/SWE-bench-Live.git
+git clone https://github.com/microsoft/SWE-bench-Live --recursive
 cd SWE-bench-Live
 pip install -e . ./launch/
 ```
@@ -81,6 +71,17 @@ python -m evaluation.evaluation \
     --workers 1 \
     --overwrite 1
 ```
+
+### ![New](https://img.shields.io/badge/NEW-orange) Try Change2Task
+
+With Git and [uv](https://docs.astral.sh/uv/), run a local example on Linux, macOS or WSL. The first run downloads the CLI. The example needs no Docker, API key or model.
+
+```bash
+pip install uv
+uvx --python 3.12 --from 'git+https://github.com/microsoft/SWE-bench-Live.git@pr-injector#subdirectory=curation/change2task' change2task demo
+```
+
+The demo recreates a pricing bug, checks that its test fails, then restores the fix. From a local checkout, run `bash curation/change2task/scripts/quickstart.sh` to use Python and pip instead of uv. [Install the CLI](./curation/change2task/README.md#install-the-cli) to build tasks from your own Git history.
 
 ## 🚥 Evaluation
 
@@ -117,7 +118,7 @@ In SWE-bench-Live, we propose an automated pipeline for curating SWE-bench-like 
 
 ### RepoLaunch
 
-[RepoLaunch](https://github.com/microsoft/RepoLaunch) builds containerized test environments for GitHub repositories. SWE-bench-Live uses these environments to evaluate agent patches.
+We addresses the bottleneck of setting up execution environments by automating the process through an LLM-based agentic tool – [RepoLaunch](https://github.com/microsoft/RepoLaunch). It can deliver a testable containerized environment for any given GitHub repository, thereby enabling test-based evaluation in SWE-bench-Live. 
 
 ### Change2Task: Creating Tasks by Reversing Historical Changes
 
