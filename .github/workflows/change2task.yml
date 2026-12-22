@@ -1,0 +1,125 @@
+name: Change2Task
+
+on:
+  push:
+    branches: [main, pr-injector]
+    paths:
+      - 'curation/change2task/**'
+      - 'evaluation/change2task/**'
+      - '.github/workflows/change2task.yml'
+      - 'README.md'
+  pull_request:
+    paths:
+      - 'curation/change2task/**'
+      - 'evaluation/change2task/**'
+      - '.github/workflows/change2task.yml'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: curation/change2task
+    shell: bash
+
+jobs:
+  validate:
+    name: Validate (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev]"
+      - run: make validate
+      - name: Check evaluation imports and lint
+        working-directory: .
+        run: |
+          python -m ruff check evaluation/change2task
+          python - <<'PY'
+          from evaluation.change2task.cli.replay_cmd import verify
+          from evaluation.change2task.workflow.replay import read_pair
+          from evaluation.change2task.workflow.lifecycle import LifecycleValidator
+          from change2task.cli import replay_cmd
+          from change2task.workflow import replay, lifecycle
+          assert verify is replay_cmd.verify
+          assert read_pair is replay.read_pair
+          assert LifecycleValidator is lifecycle.LifecycleValidator
+          PY
+      - name: Exercise the documented launch and batch
+        run: |
+          change2task demo -o .change2task/pricing-demo
+          repo=.change2task/pricing-demo/repo
+          change2task doctor --repo "$repo"
+          change2task launch HEAD~1 --repo "$repo" --dry-run
+          change2task launch HEAD~1 --repo "$repo"
+          change2task batch --manifest examples/batch.jsonl --dry-run
+          change2task batch --manifest examples/batch.jsonl -o .change2task/batch
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          lines = Path('.change2task/batch/results.jsonl').read_text().splitlines()
+          assert [json.loads(row)["level"] for row in lines] == ["L1", "L2"]
+          PY
+
+  package:
+    name: Standalone package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv
+      - name: Build and run without the parent checkout
+        run: |
+          cp -R . "$RUNNER_TEMP/standalone"
+          cd "$RUNNER_TEMP/standalone"
+          uvx --python 3.12 --from . change2task demo
+          bash scripts/quickstart.sh
+          uv build
+          for package in dist/*.tar.gz dist/*.whl; do
+            env="$RUNNER_TEMP/$(basename "$package").venv"
+            python -m venv "$env"
+            "$env/bin/python" -m pip install "$package"
+            "$env/bin/change2task" demo
+            "$env/bin/change2task" install-skill codex --project "$env"
+            cmp .cursor/skills/change2task/SKILL.md "$env/.agents/skills/change2task/SKILL.md"
+          done
+
+  examples:
+    name: Public examples (Python 3.12)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - name: Download and validate the public release
+        run: |
+          change2task download-data "$RUNNER_TEMP/public-v1"
+          python scripts/validate_public_dataset.py "$RUNNER_TEMP/public-v1"
+          diff -qr datasets/task_pairs "$RUNNER_TEMP/public-v1/task_pairs"
+      - name: Verify both examples outside the checkout
+        run: |
+          cd "$RUNNER_TEMP"
+          change2task demo --example towncrier
+          change2task demo --example django

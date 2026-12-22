@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 24" width="36" height="24" fill="none" stroke="#0969da" stroke-width="2" stroke-linecap="round">
+  <style>@media (prefers-color-scheme: dark) { svg { stroke: #58a6ff } .here { fill: #39d5bc } }</style>
+  <path d="M7 12h3m4 0h3"/>
+  <circle cx="4" cy="12" r="2.6"/>
+  <circle class="here" cx="12" cy="12" r="3.8" fill="#008477" stroke="none"/>
+  <circle cx="20" cy="12" r="2.6"/>
+</svg>
