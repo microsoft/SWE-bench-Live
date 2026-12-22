@@ -91,6 +91,9 @@ def _run(root: Path) -> None:
     typer.echo(case.task_statement)
     for attempt in outcome.attempts:
         typer.echo(f"{attempt.level.value}  {attempt.status.value}")
+    if not outcome.attempts:
+        typer.echo(f"Base preflight failed: {outcome.terminal_failure}", err=True)
+        raise typer.Exit(code=2)
     report = outcome.attempts[-1].lifecycle
     if report:
         states = (report.healthy, report.challenge, report.restored)
@@ -127,6 +130,8 @@ def demo(
             output.mkdir(parents=True, exist_ok=False)
             _run(output)
             typer.echo(f"Saved case, repository, ledger and outcome in {output}")
+    except typer.Exit:
+        raise
     except FileExistsError as exc:
         raise typer.BadParameter("Choose a new directory.", param_hint="--output") from exc
     except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as exc:

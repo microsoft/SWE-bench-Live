@@ -50,18 +50,23 @@ Towncrier source. Verification also installs dependencies and runs upstream
 tests. Choose new output directories on subsequent runs.
 
 ```bash
-change2task replay --data datasets --pair-id feature_addition::FEA_twisted__towncrier-603 \
+change2task replay --solver --data datasets --pair-id feature_addition::FEA_twisted__towncrier-603 \
   -o .change2task/towncrier-challenge
 change2task verify --data datasets --pair-id feature_addition::FEA_twisted__towncrier-603 \
   -o .change2task/towncrier-check
 ```
 
-- `replay` exports `.change2task/towncrier-challenge/task.json` and the
+- `replay --solver` exports `.change2task/towncrier-challenge/task.json` and the
   challenge checkout in `.change2task/towncrier-challenge/repo/` without running tests.
 - `verify` uses a separate temporary copy and writes
   `.change2task/towncrier-check/report.json`. Target tests must pass, fail and
   pass again across the healthy, challenge and restored states. Regression
   tests must pass throughout. Each state runs twice by default.
+
+The solver view uses the paper statement and omits the selected test module
+and Git history. Keep `report.json` and the source data with the evaluator.
+For Test Generation, [score a reviewed pytest file](../../curation/change2task/docs/dataset.md#score-a-generated-test)
+and inspect the separate `generated_test` result.
 
 Only the Towncrier and Django examples include automatic setup. For other
 embedded pairs, [supply a checkout and reviewed checks](../../curation/change2task/docs/dataset.md#replay-and-verify).

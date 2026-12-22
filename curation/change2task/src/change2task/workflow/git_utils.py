@@ -170,7 +170,7 @@ class IsolatedWorktree:
             if item
         ]
         if paths:
-            added = await self.git("add", "--intent-to-add", "--", *paths)
+            added = await self.git("--literal-pathspecs", "add", "--intent-to-add", "--", *paths)
             if added.return_code != 0:
                 raise RuntimeError(added.stderr.decode(errors="replace"))
 
@@ -190,7 +190,7 @@ class IsolatedWorktree:
 
     async def changed_files(self) -> list[str]:
         await self._intent_to_add_untracked()
-        result = await self.git("diff", "--name-only", "-z", "HEAD")
+        result = await self.git("diff", "--no-renames", "--name-only", "-z", "HEAD")
         if result.return_code != 0:
             raise RuntimeError(result.stderr.decode(errors="replace"))
         return sorted(os.fsdecode(name) for name in result.stdout.split(b"\0") if name)

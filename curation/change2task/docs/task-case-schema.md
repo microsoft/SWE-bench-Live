@@ -35,6 +35,12 @@ check at the root of that worktree.
 
 Use argument arrays for commands by default. The optional `expected_tests`
 array pins exact verbose test IDs when a command groups several checks.
+Use `pytest -v` or a verbose unittest runner for grouped checks. Each ID
+must occur once. Distinct check IDs cannot reuse an identical command in
+the same execution context. For a target that must create a file,
+`expected_missing_outputs` can map a declared pytest node ID to the exact
+path the test reads. Review the expected failure in the challenge state
+before enabling it. The default is an empty mapping.
 
 ```json
 {

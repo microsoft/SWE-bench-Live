@@ -121,23 +121,26 @@ def _tests(text: str) -> dict[str, tuple[str, bool]]:
 
 def _discover(
     root: Path, parent: str, source: str, modern: str, changed: list[str]
-) -> tuple[list[list[str]], list[list[str]]]:
+) -> tuple[list[list[str]], list[list[str]], list[str], list[str]]:
     targets, controls = [], []
+    source_targets, source_controls = [], []
     # Check the exact blobs at all three revisions, ignoring uncommitted edits.
     for path in changed:
         if not path.endswith(".py") or not is_test_file(path) or path.startswith("-"):
             continue
         if not _git(root, "ls-tree", "--name-only", source, "--", path):
             continue
-        if not _git(root, "ls-tree", "--name-only", modern, "--", path):
-            continue
         before = {}
         if _git(root, "ls-tree", "--name-only", parent, "--", path):
             before = _tests(_git(root, "show", f"{parent}:{path}"))
         fixed = _tests(_git(root, "show", f"{source}:{path}"))
-        current_text = _git(root, "show", f"{modern}:{path}")
-        current = _tests(current_text)
+        current = {}
+        if _git(root, "ls-tree", "--name-only", modern, "--", path):
+            current = _tests(_git(root, "show", f"{modern}:{path}"))
         for name, body in fixed.items():
+            # Freeze the historical surface before checking what survived on H.
+            unchanged = before.get(name) == body
+            (source_controls if unchanged else source_targets).append(f"{path}::{name}")
             if current.get(name) != body:
                 continue
             if body[1] and "/" not in path and path[:-3].isidentifier():
@@ -158,8 +161,8 @@ def _discover(
                     "--",
                     f"{path}::{name}",
                 ]
-            (controls if before.get(name) == body else targets).append(argv)
-    return targets, controls
+            (controls if unchanged else targets).append(argv)
+    return targets, controls, source_targets, source_controls
 
 
 def _checks(commands: list[list[str]], kind: CheckKind) -> list[CheckSpec]:
@@ -182,6 +185,7 @@ def case_from_commit(
     family: TaskFamily = TaskFamily.BUG_FIX,
     targets: Sequence[str] = (),
     regressions: Sequence[str] = (),
+    expected_outputs: Sequence[str] = (),
     paths: Sequence[str] = (),
     evaluation_paths: Sequence[str] = (),
     statement: str | None = None,
@@ -236,10 +240,38 @@ def case_from_commit(
     hosts = _git(root, "ls-tree", "-r", "--name-only", "-z", base, "--", *selected).split("\0")[:-1]
     if set(hosts) != set(selected):
         raise ValueError("A source path moved or disappeared. Supply modern hosts via build-case.")
-    inferred_targets, inferred_controls = ([], [])
+    inferred_targets, inferred_controls, source_targets, source_controls = [], [], [], []
     if not targets or not regressions:
-        inferred_targets, inferred_controls = _discover(root, parent, source, base, changed)
+        inferred_targets, inferred_controls, source_targets, source_controls = _discover(
+            root, parent, source, base, changed
+        )
+    if not targets and len(inferred_targets) < len(source_targets):
+        raise ValueError(
+            "Some historical targets could not be mapped. Supply reviewed --target commands."
+        )
+    outputs = {}
+    for value in expected_outputs:
+        node, sep, path = value.partition("=")
+        if (
+            targets
+            or not sep
+            or not path.strip()
+            or node in outputs
+            or Path(path).is_absolute()
+            or ".." in Path(path).parts
+            or not any(cmd[-1] == node and cmd[3:5] == ["pytest", "-q"] for cmd in inferred_targets)
+        ):
+            raise ValueError("Use --expected-output with a distinct inferred pytest NODE=PATH.")
+        outputs[node] = path
+    for cmd in inferred_targets:
+        if cmd[-1] in outputs:
+            cmd[4] = "-v"
     target_checks = _checks([shlex.split(c) for c in targets] or inferred_targets, CheckKind.TARGET)
+    for check in target_checks:
+        node = check.command[-1]
+        if node in outputs:
+            check.expected_tests = [node]
+            check.expected_missing_outputs = {node: outputs[node]}
     regression_checks = _checks(
         [shlex.split(c) for c in regressions] or inferred_controls, CheckKind.REGRESSION
     )
@@ -273,8 +305,10 @@ def case_from_commit(
         modern_host_files=hosts,
         allowed_paths=selected,
         evaluation_allowed_paths=evaluation or None,
-        source_target_check_ids=[c.check_id for c in target_checks],
-        source_regression_check_ids=[c.check_id for c in regression_checks],
+        source_target_check_ids=[c.check_id for c in target_checks] if targets else source_targets,
+        source_regression_check_ids=(
+            [c.check_id for c in regression_checks] if regressions else source_controls
+        ),
         target_checks=target_checks,
         regression_checks=regression_checks,
         metadata={

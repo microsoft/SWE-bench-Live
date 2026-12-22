@@ -43,8 +43,37 @@ class CheckPlan:
     regression_checks: list[CheckSpec]
 
 
+def _unexpected_missing_file(text: str, expected_outputs: dict[str, str]) -> bool:
+    """Match pytest's failure heading and the exact output path for that test."""
+    section = None
+    for line in text.splitlines():
+        if match := re.fullmatch(r"_+ (.+?) _+", line):
+            section = match[1]
+        if re.match(r"^(?:E\s+)?FileNotFoundError:", line):
+            paths = [
+                path for node, path in expected_outputs.items()
+                if ".".join(node.split("::")[1:]) == section
+            ]
+            if len(paths) != 1 or not line.endswith(f"No such file or directory: {paths[0]!r}"):
+                return True
+    return False
+
+
+def _pytest_infrastructure_failure(text: str, missing_outputs: dict[str, str]) -> bool:
+    return bool(
+        re.search(
+            r"(?m)^(?:E\s+)?(?:ModuleNotFoundError|ImportError|SyntaxError|IndentationError|"
+            r"PermissionError|TimeoutError):", text
+        )
+    ) or _unexpected_missing_file(text, missing_outputs)
+
+
 def classify_result(
-    command: list[str] | str, code: int | None, output: str
+    command: list[str] | str,
+    code: int | None,
+    output: str,
+    *,
+    expected_missing_outputs: dict[str, str] | None = None,
 ) -> tuple[CheckResult, int | None]:
     """Require an actual test summary for supported runners, including grouped targets."""
     error = (CheckResult.ERROR, None)
@@ -68,7 +97,7 @@ def classify_result(
             code == 1
             and failed
             and not passed
-            and not re.search(r"(?m)^(?:E\s+)?(?:ModuleNotFoundError|ImportError):", text)
+            and not _pytest_infrastructure_failure(text, expected_missing_outputs or {})
         ):
             return CheckResult.FAILURE, failed
         return error
@@ -104,6 +133,30 @@ def classify_result(
     ):
         return error
     return CheckResult.FAILURE, None
+
+
+def generated_test_results(code: int | None, text: str, filename: str) -> dict[str, str]:
+    """Allow mixed passes and failures only for a submitted test suite."""
+    text = re.sub(r"\x1b\[[0-9;]*m", "", text)
+    entries = re.findall(r"(?m)^(\S+::.+?) +(PASSED|FAILED|ERROR|SKIPPED)\b", text)
+    summary = re.findall(r"(?m)^=*\s*((?:\d+ [a-z]+(?:, )?)+) in [\d.]+s", text)
+    if not entries or not summary or _pytest_infrastructure_failure(text, {}):
+        return {}
+    tests = dict(entries)
+    counts = {k: int(v) for v, k in re.findall(r"(\d+) ([a-z]+)", summary[-1])}
+    if (
+        len(tests) != len(entries)
+        or any(not key.startswith(filename + "::") for key in tests)
+        or set(counts) - {"passed", "failed", "warning", "warnings"}
+        or set(tests.values()) - {"PASSED", "FAILED"}
+        or code != int("FAILED" in tests.values())
+        or any(
+            counts.get(status.lower(), 0) != list(tests.values()).count(status)
+            for status in ("PASSED", "FAILED")
+        )
+    ):
+        return {}
+    return tests
 
 
 def _expected_failure(row: CommandObservation) -> bool:
@@ -155,6 +208,9 @@ class LifecycleValidator:
             check.command,
             None if result.timed_out else result.return_code,
             text,
+            expected_missing_outputs=(
+                check.expected_missing_outputs if state == LifecycleState.CHALLENGE else None
+            ),
         )
         test_results = {}
         if check.expected_tests:
@@ -212,15 +268,23 @@ class LifecycleValidator:
     ) -> StateValidation:
         observations: list[CommandObservation] = []
         checks = [*case.target_checks, *case.regression_checks]
+        tree = IsolatedWorktree(root)
+        head = await tree.head()
+        initial = await tree.diff()
+        unchanged = True
         for repeat_index in range(1, self.repeat_count + 1):
             for check in checks:
                 observations.append(await self._run_check(root, case, state, check, repeat_index))
+            if await tree.head() != head or await tree.diff() != initial:
+                unchanged = False
+                break
 
         by_check: dict[str, list[CommandObservation]] = defaultdict(list)
         for observation in observations:
             by_check[observation.check_id].append(observation)
         stable = all(
-            len(
+            len(values) == self.repeat_count
+            and len(
                 {
                     (item.result_kind, item.tests_run, item.return_code, item.timed_out)
                     for item in values
@@ -238,6 +302,7 @@ class LifecycleValidator:
         return StateValidation(
             state=state,
             expected_target_pass=expected_target_pass,
+            workspace_unchanged=unchanged,
             target_passed=target_passed,
             target_expectation_satisfied=(
                 target_passed if expected_target_pass else target_failed_as_expected
@@ -245,6 +310,12 @@ class LifecycleValidator:
             regression_passed=regression_passed,
             stable=stable,
             observations=observations,
+        )
+
+    async def preflight(self, root: Path, case: TaskCase) -> StateValidation:
+        """Check the clean, pinned base before spending any construction attempts."""
+        return await self._validate_state(
+            root, case, LifecycleState.HEALTHY, expected_target_pass=True
         )
 
     async def validate(
@@ -269,7 +340,9 @@ class LifecycleValidator:
             expected_target_pass=True,
         )
 
-        task_applied, _ = await worktree.apply_patch(task_patch, reverse=task_reverse)
+        task_applied = False
+        if healthy.workspace_unchanged:
+            task_applied, _ = await worktree.apply_patch(task_patch, reverse=task_reverse)
         if not task_applied:
             empty = StateValidation(
                 state=LifecycleState.CHALLENGE,
@@ -296,7 +369,10 @@ class LifecycleValidator:
                 restoration_applied=False,
                 repeat_count=self.repeat_count,
                 passed=False,
-                failure_categories=[FailureCategory.APPLY],
+                failure_categories=[
+                    FailureCategory.APPLY if healthy.workspace_unchanged
+                    else FailureCategory.INFRASTRUCTURE
+                ],
             )
 
         challenge = await self._validate_state(
@@ -305,9 +381,11 @@ class LifecycleValidator:
             LifecycleState.CHALLENGE,
             expected_target_pass=False,
         )
-        restoration_applied, _ = await worktree.apply_patch(
-            restoration_patch, reverse=restoration_reverse
-        )
+        restoration_applied = False
+        if challenge.workspace_unchanged:
+            restoration_applied, _ = await worktree.apply_patch(
+                restoration_patch, reverse=restoration_reverse
+            )
         if restoration_applied and (
             await worktree.head() != base or await worktree.changed_files()
         ):
@@ -332,10 +410,16 @@ class LifecycleValidator:
 
         failures: list[FailureCategory] = []
         rows = [row for state in (healthy, challenge, restored) for row in state.observations]
-        if any(row.result_kind == CheckResult.ERROR for row in rows):
+        if any(row.result_kind == CheckResult.ERROR for row in rows) or not all(
+            state.workspace_unchanged for state in (healthy, challenge, restored)
+        ):
             failures.append(FailureCategory.INFRASTRUCTURE)
         baseline = {row.check_id: row.tests_run for row in healthy.observations}
-        if any(row.tests_run != baseline[row.check_id] for row in rows):
+        if any(
+            row.result_kind != CheckResult.ERROR
+            and row.tests_run != baseline[row.check_id]
+            for row in rows
+        ):
             failures.append(FailureCategory.UNSTABLE)
         if not healthy.target_expectation_satisfied:
             failures.append(FailureCategory.HEALTHY_TARGET)

@@ -37,6 +37,7 @@ from change2task.workflow.ledger import ConstructionLedger
 from change2task.workflow.lifecycle import LifecycleValidator
 from change2task.workflow.models import (
     AttemptStatus,
+    CheckResult,
     ConstructionAttempt,
     ConstructionLevel,
     ConstructionOutcome,
@@ -44,6 +45,7 @@ from change2task.workflow.models import (
     ModelUsage,
     QualificationObservation,
     QualificationReport,
+    StateValidation,
     TaskCase,
 )
 from change2task.workflow.prompts import build_l3_prompt, fidelity_feedback
@@ -428,9 +430,9 @@ class CaseBuilder:
             case.source_patch,
             generated.restoration_patch,
             source_target_checks=len(case.source_target_check_ids),
-            modern_target_checks=len(case.target_checks),
+            modern_target_checks=case.modern_target_count,
             source_regression_checks=len(case.source_regression_check_ids),
-            modern_regression_checks=len(case.regression_checks),
+            modern_regression_checks=case.modern_regression_count,
             source_symbols=case.source_symbols,
             modern_symbols=case.modern_symbols,
         )
@@ -514,7 +516,11 @@ class CaseBuilder:
         )
         for state in (lifecycle.healthy, lifecycle.challenge, lifecycle.restored):
             for observation in state.observations:
-                self.ledger.append("lifecycle_runs", observation)
+                self.ledger.append("lifecycle_runs", {
+                    **observation.model_dump(mode="json"),
+                    "attempt_id": attempt.attempt_id,
+                    "freeze_id": case.freeze_id,
+                })
         accepted = lifecycle.passed
         attempt.lifecycle = lifecycle
         attempt.finished_at = datetime.now(tz=UTC)
@@ -523,7 +529,13 @@ class CaseBuilder:
             attempt.failure_category = (
                 lifecycle.failure_categories or [FailureCategory.INFRASTRUCTURE]
             )[0]
-            attempt.feedback = ", ".join(item.value for item in lifecycle.failure_categories)
+            reasons = [item.value for item in lifecycle.failure_categories]
+            for state in (lifecycle.healthy, lifecycle.challenge, lifecycle.restored):
+                for row in state.observations:
+                    should_pass = row.check_kind.value != "target" or state.expected_target_pass
+                    if row.result_kind == CheckResult.ERROR or row.passed != should_pass:
+                        reasons.append(f"{state.state.value}/{row.check_id}: {row.result_kind}")
+            attempt.feedback = ", ".join(dict.fromkeys(reasons))
         self.ledger.append("construction_attempts", attempt)
         return attempt
 
@@ -613,6 +625,25 @@ class CaseBuilder:
         attempts: list[ConstructionAttempt] = []
         feedback: list[str] = []
         try:
+            preflight = await self.lifecycle.preflight(worktree.path, case)
+            failure = None
+            if not preflight.workspace_unchanged or any(
+                row.result_kind == CheckResult.ERROR for row in preflight.observations
+            ):
+                failure = FailureCategory.INFRASTRUCTURE
+            elif not preflight.stable:
+                failure = FailureCategory.UNSTABLE
+            elif not preflight.target_passed:
+                failure = FailureCategory.HEALTHY_TARGET
+            elif not preflight.regression_passed:
+                failure = FailureCategory.HEALTHY_REGRESSION
+            if failure:
+                outcome = ConstructionOutcome(
+                    case_id=case.case_id, freeze_id=case.freeze_id, family=case.family,
+                    accepted=False, preflight=preflight, terminal_failure=failure,
+                )
+                self.ledger.append("construction_outcomes", outcome)
+                return outcome
             started = datetime.now(tz=UTC)
             generated = await self.l1.generate(worktree, case.source_patch)
             attempt = await self._qualify(
@@ -626,7 +657,7 @@ class CaseBuilder:
             )
             attempts.append(attempt)
             if attempt.status == AttemptStatus.ACCEPTED:
-                return self._outcome(case, attempts, generated, attempt)
+                return self._outcome(case, attempts, generated, attempt, preflight)
             feedback.append(f"L1: {attempt.feedback}")
 
             started = datetime.now(tz=UTC)
@@ -642,7 +673,7 @@ class CaseBuilder:
             )
             attempts.append(attempt)
             if attempt.status == AttemptStatus.ACCEPTED:
-                return self._outcome(case, attempts, generated, attempt)
+                return self._outcome(case, attempts, generated, attempt, preflight)
             feedback.append(f"L2: {attempt.feedback}")
 
             for first in range(1, self.max_l3_attempts + 1, self.l3_candidates_per_round):
@@ -682,7 +713,7 @@ class CaseBuilder:
                     attempt, generated = candidates[0]
                     await self._validate_candidate(worktree, case, generated, attempt)
                     if attempt.status == AttemptStatus.ACCEPTED:
-                        return self._outcome(case, attempts, generated, attempt)
+                        return self._outcome(case, attempts, generated, attempt, preflight)
                     feedback.append(f"L3 attempt {attempt.level_attempt_index}: {attempt.feedback}")
 
             outcome = ConstructionOutcome(
@@ -692,6 +723,7 @@ class CaseBuilder:
                 accepted=False,
                 attempts=attempts,
                 terminal_failure=FailureCategory.BUDGET,
+                preflight=preflight,
             )
             self.ledger.append("construction_outcomes", outcome)
             return outcome
@@ -704,12 +736,14 @@ class CaseBuilder:
         attempts: list[ConstructionAttempt],
         generated: GeneratedPatch,
         accepted_attempt: ConstructionAttempt,
+        preflight: StateValidation,
     ) -> ConstructionOutcome:
         outcome = ConstructionOutcome(
             case_id=case.case_id,
             freeze_id=case.freeze_id,
             family=case.family,
             accepted=True,
+            preflight=preflight,
             first_successful_level=accepted_attempt.level,
             accepted_attempt_id=accepted_attempt.attempt_id,
             task_patch=generated.task_patch,

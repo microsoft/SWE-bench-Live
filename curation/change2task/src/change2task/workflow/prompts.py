@@ -6,6 +6,7 @@ import json
 from collections.abc import Sequence
 
 from change2task.workflow.adapters import get_adapter
+from change2task.workflow.fidelity import profile_patch
 from change2task.workflow.models import FidelityReport, TaskCase
 
 
@@ -61,6 +62,12 @@ restoration, or unrelated refactoring. Do not modify hidden or visible tests.
         if prior_feedback
         else "- No prior candidate feedback; this is the first Agent Reconstruction attempt."
     )
+    profile = profile_patch(
+        case.source_patch,
+        target_checks=len(case.source_target_check_ids),
+        regression_checks=len(case.source_regression_check_ids),
+        explicit_symbols=case.source_symbols,
+    )
     user = f"""\
 # Change2Task Agent Reconstruction — attempt {attempt_index}/{max_attempts}
 
@@ -73,6 +80,11 @@ Source collection: {case.source_collection}
 Source case: {case.source_case_id}
 Source request:
 {case.source_request}
+
+Task statement:
+{case.task_statement}
+
+Source profile: {profile.model_dump_json(exclude={"symbol_names", "file_paths"})}
 
 Historical forward maintenance patch P_s:
 ```diff
@@ -101,8 +113,8 @@ Historical target checks ({len(case.source_target_check_ids)}):
 {json.dumps(case.source_target_check_ids)}
 Historical regression checks ({len(case.source_regression_check_ids)}):
 {json.dumps(case.source_regression_check_ids)}
-Modern target checks: {len(case.target_checks)}
-Modern regression checks: {len(case.regression_checks)}
+Modern target checks: {case.modern_target_count}
+Modern regression checks: {case.modern_regression_count}
 
 ## Prior structured feedback
 {feedback}

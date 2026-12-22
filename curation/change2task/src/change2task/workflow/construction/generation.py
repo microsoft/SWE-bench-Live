@@ -122,73 +122,42 @@ class CodeMapping:
             if is_test_file(patched_file.path):
                 continue
             if patched_file.is_added_file or patched_file.is_removed_file:
-                return [], "pure file additions/deletions are outside Level 2"
+                continue
             for hunk in patched_file:
                 removed: list[str] = []
                 added: list[str] = []
 
-                for line in hunk:
-                    if line.is_removed:
+                # Context ends one edit. An ineligible edit does not veto other pairs.
+                for line in [*hunk, None]:
+                    if line is not None and line.is_removed:
                         removed.append(line.value)
-                    elif line.is_added:
+                    elif line is not None and line.is_added:
                         added.append(line.value)
                     else:
-                        error = self._flush_group(
-                            groups=groups,
-                            path=patched_file.path,
-                            section=hunk.section_header or "",
-                            removed=removed,
-                            added=added,
-                        )
-                        if error:
-                            return [], error
-                error = self._flush_group(
-                    groups=groups,
-                    path=patched_file.path,
-                    section=hunk.section_header or "",
-                    removed=removed,
-                    added=added,
-                )
-                if error:
-                    return [], error
+                        if removed and added and not self._import_only([*removed, *added]):
+                            groups.append(
+                                EditGroup(
+                                    path=patched_file.path,
+                                    before="".join(added),
+                                    after="".join(removed),
+                                    section=hunk.section_header or "",
+                                )
+                            )
+                        removed.clear()
+                        added.clear()
         return groups, ""
-
-    @classmethod
-    def _flush_group(
-        cls,
-        *,
-        groups: list[EditGroup],
-        path: str,
-        section: str,
-        removed: list[str],
-        added: list[str],
-    ) -> str | None:
-        if not removed and not added:
-            return None
-        if not removed or not added:
-            return "pure additions/deletions are outside Level 2"
-        if cls._import_only([*removed, *added]):
-            return "import-only edit groups are outside Level 2"
-        groups.append(
-            EditGroup(
-                path=path,
-                before="".join(added),
-                after="".join(removed),
-                section=section,
-            )
-        )
-        removed.clear()
-        added.clear()
-        return None
 
     @staticmethod
     def _import_only(lines: list[str]) -> bool:
         meaningful = [line.strip() for line in lines if line.strip()]
-        return bool(meaningful) and all(
-            line.startswith(("import ", "from ", "using ", "#include "))
-            or line in {"(", ")"}
-            or line.endswith((",", "(", ")"))
-            for line in meaningful
+        starts = ("import ", "from ", "using ", "#include ", "import(", "require ")
+        return (
+            bool(meaningful)
+            and meaningful[0].startswith(starts)
+            and all(
+                line.startswith(starts) or line in {"(", ")"} or line.endswith(",")
+                for line in meaningful
+            )
         )
 
     @staticmethod
@@ -216,9 +185,14 @@ class CodeMapping:
 
     @classmethod
     def _replace_unique(cls, source: str, before: str, after: str) -> str | None:
-        exact_matches = [match.start() for match in re.finditer(re.escape(before), source)]
+        if not before.strip():
+            return None
+        # A suffix of a longer identifier or a more deeply nested line is not exact.
+        pattern = r"^" + re.escape(before) + ("" if before.endswith("\n") else r"$")
+        exact_matches = list(re.finditer(pattern, source, re.MULTILINE))
         if len(exact_matches) == 1:
-            return source[: exact_matches[0]] + after + source[exact_matches[0] + len(before) :]
+            match = exact_matches[0]
+            return source[:match.start()] + after + source[match.end():]
         normalized = cls._normalized_occurrences(source, before)
         if len(normalized) != 1:
             return None
@@ -226,7 +200,9 @@ class CodeMapping:
         replacement_lines = []
         for line in after.splitlines(keepends=True):
             if line.strip():
-                body = line[source_indent:] if len(line) >= source_indent else line.lstrip()
+                if not line.startswith(" " * source_indent):
+                    return None
+                body = line[source_indent:]
                 replacement_lines.append(" " * target_indent + body)
             else:
                 replacement_lines.append(line)

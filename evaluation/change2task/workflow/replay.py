@@ -8,7 +8,9 @@ from change2task.workflow.replay import (
     example_plan,
     local_plan,
     read_pair,
+    score_generated_test,
     snapshot,
+    solver_view,
 )
 
 __all__ = [
@@ -19,5 +21,7 @@ __all__ = [
     "example_plan",
     "local_plan",
     "read_pair",
+    "score_generated_test",
     "snapshot",
+    "solver_view",
 ]

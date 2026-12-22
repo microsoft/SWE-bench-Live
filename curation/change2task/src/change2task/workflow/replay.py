@@ -16,10 +16,10 @@ from pathlib import Path
 
 from change2task.dataset import Source, dataset_url, fetch_file
 from change2task.workflow.adapters import get_adapter
-from change2task.workflow.git_utils import IsolatedWorktree, sha256_text
+from change2task.workflow.git_utils import IsolatedWorktree, run_process, sha256_bytes, sha256_text
 from change2task.workflow.history import _checks, check_git_environment
-from change2task.workflow.lifecycle import CheckPlan
-from change2task.workflow.models import CheckKind, TaskFamily
+from change2task.workflow.lifecycle import CheckPlan, generated_test_results
+from change2task.workflow.models import CheckKind, CheckSpec, TaskFamily
 
 
 @dataclass(frozen=True)
@@ -28,6 +28,8 @@ class Example:
     family_sha256: str
     archive_sha256: str
     requirements: tuple[str, ...]
+    solver_statement: str
+    oracle_module: str
 
 
 EXAMPLES = {
@@ -36,12 +38,19 @@ EXAMPLES = {
         "60323683c87aff44aa579abfea0b5d1dbba702531a942e1a677e8607ea151c67",
         "6977f22d2ea1b7cfeaf4e8673b541348180f9ee2430e3ea78b37ad7f9415e5a7",
         ("pytest==9.2.0", "twisted==26.10.0", "click==8.5.1", "jinja2==3.1.6"),
+        "Restore section-aware fragment creation. The command must accept an explicit section, "
+        "support the default and interactive selection paths, and reject unknown section names "
+        "while preserving the current command interface.",
+        "src/towncrier/test/test_create.py",
     ),
     "django": Example(
         "bug_fix::RQ2_VERIFIED_001",
         "6b4be2c32ab3c3c89bf000fb7e564f44c743199aec9c1ed2e4e67782de7bfe7a",
         "972b6f8d34da8d45afd289f08675ce3b3377b1df988975246f15a2a3af426568",
         ("asgiref==3.8.1", "sqlparse==0.5.3"),
+        "Correct ProjectState.real_apps handling so that the migration state preserves the "
+        "documented set invariant without changing valid migration behavior.",
+        "tests/migrations/test_state.py",
     ),
 }
 
@@ -225,6 +234,93 @@ async def check_round_trip(pair: Pair, root: Path, *, leave_challenge: bool) -> 
             raise ValueError(error)
 
 
+def solver_view(pair: Pair, snapshot_root: Path) -> dict:
+    """Remove the reviewed oracle module from a disposable challenge snapshot."""
+    example = pair.example
+    if not example:
+        raise ValueError("--solver requires a reviewed example (django or towncrier).")
+    module = snapshot_root.resolve() / example.oracle_module
+    if not module.is_file() or module.resolve() != module:
+        raise ValueError("The reviewed check module is missing or linked.")
+    module.unlink()
+    return {
+        "family": pair.family,
+        "task_statement": example.solver_statement,
+        "allowed_output": pair.contract["allowed_output"],
+    }
+
+
+async def score_generated_test(pair: Pair, root: Path, content: bytes) -> dict:
+    """Run a reviewed pytest file in C and the hidden restoration, twice each."""
+    if pair.family != TaskFamily.TEST_GENERATION or pair.contract.get("allowed_output") != "tests":
+        raise ValueError("--generated-test requires a test_generation pair with test-only output.")
+    filename = "test_change2task_generated.py"
+    path = root / filename
+    if path.is_symlink() or path.exists():
+        raise ValueError(f"Refusing to overwrite {filename}")
+    tree = IsolatedWorktree(root)
+    if await tree.changed_files():
+        raise ValueError("Scoring needs a clean checkout after verification.")
+    result = {"sha256": sha256_bytes(content), "passed": False, "challenge": [], "restored": []}
+    command = [
+        sys.executable,
+        "-B",
+        "-m",
+        "pytest",
+        "-v",
+        "-p",
+        "no:cacheprovider",
+        "--color=no",
+        "--",
+        filename,
+    ]
+    for state, reverse in (("challenge", pair.reverse), ("restored", not pair.reverse)):
+        applied, error = await tree.apply_patch(pair.patch, reverse=reverse)
+        if not applied:
+            raise ValueError(f"Cannot prepare {state}: {error}")
+        if state == "restored" and await tree.changed_files():
+            raise ValueError("The hidden restoration left changes.")
+        with path.open("xb") as handle:
+            handle.write(content)
+        before = await tree.diff()
+        for _ in range(2):
+            run = await run_process(command, cwd=root, timeout_seconds=300)
+            text = (run.stdout + b"\n" + run.stderr).decode(errors="replace")
+            tests = generated_test_results(run.return_code, text, filename)
+            result[state].append(
+                {
+                    "tests": tests,
+                    "exit_code": run.return_code,
+                    "timed_out": run.timed_out,
+                    "stdout_sha256": sha256_bytes(run.stdout),
+                    "stderr_sha256": sha256_bytes(run.stderr),
+                }
+            )
+            if (
+                run.timed_out
+                or not tests
+                or tests != result[state][0]["tests"]
+                or await tree.head() != pair.commit
+                or await tree.diff() != before
+                or path.is_symlink()
+                or not path.is_file()
+                or path.read_bytes() != content
+            ):
+                result["reason"] = f"Invalid execution, workspace change or unstable {state} tests"
+                return result
+        path.unlink()
+    challenge = result["challenge"][0]["tests"]
+    restored = result["restored"][0]["tests"]
+    result["passed"] = (
+        challenge.keys() == restored.keys()
+        and "FAILED" in challenge.values()
+        and set(restored.values()) == {"PASSED"}
+    )
+    if not result["passed"]:
+        result["reason"] = "Expected the same tests, a failure on C and all passes on restoration"
+    return result
+
+
 def local_plan(
     pair: Pair,
     targets: list[str],
@@ -295,11 +391,16 @@ def _example_env(temp: Path, requirements: tuple[str, ...]) -> Path:
             print(f"uv setup failed ({exc}). Retrying with pip in a fresh venv.", file=sys.stderr)
     env = temp / "pip-env"
     subprocess.run(
-        [sys.executable, "-m", "venv", str(env)], check=True, cwd=temp, timeout=300,
+        [sys.executable, "-m", "venv", str(env)],
+        check=True,
+        cwd=temp,
+        timeout=300,
     )
     subprocess.run(
         [str(env / "bin/python"), "-m", "pip", "install", *requirements],
-        check=True, cwd=temp, timeout=300,
+        check=True,
+        cwd=temp,
+        timeout=300,
     )
     return env
 
@@ -327,7 +428,22 @@ def example_plan(pair: Pair, temp: Path) -> CheckPlan:
     }
     targets = _checks([[python, "-B", *runner, *pair.targets]], CheckKind.TARGET)
     controls = _checks([[python, "-B", *runner, *pair.regressions]], CheckKind.REGRESSION)
-    for spec, selectors in ((targets[0], pair.targets), (controls[0], pair.regressions)):
-        spec.environment = environment
-        spec.expected_tests = selectors
-    return CheckPlan(pair.pair_id, targets, controls)
+    # The CLI must create this directory. The test lists it to check its contents.
+    node = "src/towncrier/test/test_create.py::TestCli::test_sections_all_with_paths"
+    missing_outputs = {} if django else {node: "foo/frontend/newsfragments"}
+
+    def pinned(spec: CheckSpec, selectors: list[str]) -> CheckSpec:
+        return CheckSpec(
+            check_id=spec.check_id,
+            kind=spec.kind,
+            command=spec.command,
+            environment=environment,
+            expected_tests=selectors,
+            expected_missing_outputs=missing_outputs if spec.kind == CheckKind.TARGET else {},
+        )
+
+    return CheckPlan(
+        pair.pair_id,
+        [pinned(targets[0], pair.targets)],
+        [pinned(controls[0], pair.regressions)],
+    )

@@ -30,14 +30,16 @@ class LaunchRequest(BaseModel):
     revision: str | None = None
     pr: int | None = Field(default=None, ge=1)
     modern: str = "HEAD"
+    fallback_modern: list[str] = Field(default_factory=list)
     family: TaskFamily = TaskFamily.BUG_FIX
     targets: list[str] = Field(default_factory=list)
     regressions: list[str] = Field(default_factory=list)
+    expected_outputs: list[str] = Field(default_factory=list)
     paths: list[str] = Field(default_factory=list)
     evaluation_paths: list[str] = Field(default_factory=list)
     statement: str | None = None
 
-    def prepare(self, *, github_cli: bool = False) -> TaskCase:
+    def prepare(self, *, github_cli: bool = False) -> list[TaskCase]:
         if self.revision is not None and not self.revision.strip():
             raise ValueError("Empty source revision.")
         source = self.revision or "HEAD"
@@ -48,29 +50,67 @@ class LaunchRequest(BaseModel):
                 raise ValueError("Choose a source commit or --pr, not both.")
             source, pr_title, pr_id = merged_pr(self.repo, self.pr, github_cli=github_cli)
             title = title or pr_title
-        case = case_from_commit(
-            self.repo,
-            source,
-            modern=self.modern,
-            family=self.family,
-            targets=self.targets,
-            regressions=self.regressions,
-            paths=self.paths,
-            evaluation_paths=self.evaluation_paths,
-            statement=title,
-        )
-        if pr_id:
-            case.metadata["github_pr"] = pr_id
-            case.source_pr = pr_id
-        return case
+        cases = []
+        errors = []
+        seen = set()
+        for ref in (self.modern, *self.fallback_modern):
+            try:
+                case = case_from_commit(
+                    self.repo,
+                    source,
+                    modern=ref,
+                    family=self.family,
+                    targets=self.targets,
+                    regressions=self.regressions,
+                    expected_outputs=self.expected_outputs,
+                    paths=self.paths,
+                    evaluation_paths=self.evaluation_paths,
+                    statement=title,
+                )
+            except ValidationError:
+                raise
+            except (ValueError, SyntaxError) as exc:
+                if not self.fallback_modern:
+                    raise
+                errors.append(f"{ref}: {exc}")
+                continue
+            source = case.source_commit
+            if case.modern_commit in seen:
+                continue
+            seen.add(case.modern_commit)
+            if pr_id:
+                case.metadata["github_pr"] = pr_id
+                case.source_pr = pr_id
+            cases.append(case)
+        if not cases:
+            raise ValueError("No eligible base. " + " | ".join(errors))
+        for error in errors:
+            typer.echo(f"Skipped base during planning: {error}", err=True)
+        if self.fallback_modern:
+            for case in cases:
+                case.metadata["base_candidates"] = [c.modern_commit for c in cases]
+                case.metadata["base_plan_errors"] = errors
+        return cases
 
 
-def _build(repo: Path, case: TaskCase, output: Path, agent: bool) -> ConstructionOutcome:
-    (output / "case.json").write_text(case.model_dump_json(indent=2) + "\n", encoding="utf-8")
+def _build(
+    repo: Path, cases: list[TaskCase], output: Path, agent: bool
+) -> tuple[TaskCase, ConstructionOutcome]:
     builder = configured_builder(repo, run_root=output, no_agent=not agent)
-    outcome = asyncio.run(builder.build(case))
-    (output / "outcome.json").write_text(outcome.model_dump_json(indent=2) + "\n", encoding="utf-8")
-    return outcome
+    for case in cases:
+        (output / "case.json").write_text(case.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        outcome = asyncio.run(builder.build(case))
+        if outcome.attempts or case is cases[-1]:
+            # Freeze at the first healthy base, including when all construction routes fail.
+            (output / "outcome.json").write_text(
+                outcome.model_dump_json(indent=2) + "\n", encoding="utf-8"
+            )
+            return case, outcome
+        typer.echo(f"Preflight rejected {case.modern_commit}: {outcome.terminal_failure}")
+        (output / f"preflight-{case.modern_commit}.json").write_text(
+            outcome.model_dump_json(indent=2) + "\n", encoding="utf-8"
+        )
+    raise ValueError("No modern revision was supplied.")
 
 
 def launch(
@@ -84,9 +124,16 @@ def launch(
         Path, typer.Option(file_okay=False, exists=True, help="Local Git root.")
     ] = Path("."),
     modern: Annotated[str, typer.Option(help="Healthy revision containing the change.")] = "HEAD",
+    fallback_modern: Annotated[
+        list[str] | None, typer.Option(help="Additional trusted Git refs in preflight order.")
+    ] = None,
     family: Annotated[TaskFamily, typer.Option(help="Task family.")] = TaskFamily.BUG_FIX,
     target: Annotated[
         list[str] | None, typer.Option(help="Target command. Repeat for more.")
+    ] = None,
+    expected_output: Annotated[
+        list[str] | None,
+        typer.Option(help="Reviewed pytest output required by an inferred target, NODE=PATH."),
     ] = None,
     regression: Annotated[
         list[str] | None, typer.Option(help="Regression command. Repeat for more.")
@@ -113,35 +160,44 @@ def launch(
 ) -> None:
     """Build and verify a task from a trusted local Git change."""
     try:
-        case = LaunchRequest(
+        cases = LaunchRequest(
             repo=repo,
             revision=revision,
             pr=pr,
             modern=modern,
+            fallback_modern=fallback_modern or [],
             family=family,
             targets=target or [],
             regressions=regression or [],
+            expected_outputs=expected_output or [],
             paths=path or [],
             evaluation_paths=evaluation_path or [],
             statement=statement,
         ).prepare(github_cli=github_cli)
-        if case.evaluation_allowed_paths:
-            typer.echo(f"Solver paths  {', '.join(case.evaluation_allowed_paths)}")
-        typer.echo(f"{case.family.value}  {case.source_commit[:12]} → {case.modern_commit[:12]}")
-        typer.echo(f"Implementation  {', '.join(case.allowed_paths)}")
-        for check in [*case.target_checks, *case.regression_checks]:
-            typer.echo(f"{check.kind.value.capitalize()}  {shlex.join(check.command)}")
+        for case in cases:
+            if case.evaluation_allowed_paths:
+                typer.echo(f"Solver paths  {', '.join(case.evaluation_allowed_paths)}")
+            typer.echo(
+                f"{case.family.value}  {case.source_commit[:12]} → {case.modern_commit[:12]}"
+            )
+            typer.echo(f"Implementation  {', '.join(case.allowed_paths)}")
+            for check in [*case.target_checks, *case.regression_checks]:
+                typer.echo(f"{check.kind.value.capitalize()}  {shlex.join(check.command)}")
+                for node, path in check.expected_missing_outputs.items():
+                    typer.echo(f"Expected output  {node} = {path}")
         if dry_run:
             typer.echo("Plan only. No checks or models ran.")
             return
         if output is None:
             parent = Path(".change2task")
             parent.mkdir(exist_ok=True)
-            output = Path(tempfile.mkdtemp(prefix=case.case_id + "-", dir=parent))
+            output = Path(tempfile.mkdtemp(prefix=cases[0].case_id + "-", dir=parent))
         else:
             output.mkdir(mode=0o700, parents=True, exist_ok=False)
         typer.echo(f"Run  {output}")
-        outcome = _build(repo, case, output, agent)
+        case, outcome = _build(repo, cases, output, agent)
+        if len(cases) > 1:
+            typer.echo(f"Selected base  {case.modern_commit}")
     except ValidationError as exc:
         typer.echo(exc.errors(include_input=False, include_url=False)[0]["msg"], err=True)
         raise typer.Exit(1) from exc
@@ -152,6 +208,8 @@ def launch(
         why = f" ({attempt.failure_category.value})" if attempt.failure_category else ""
         typer.echo(f"{attempt.level.value}  {attempt.status.value}{why}")
     if not outcome.accepted:
+        if not outcome.attempts:
+            typer.echo(f"Base preflight failed: {outcome.terminal_failure}", err=True)
         typer.echo(f"No verified task. Inspect {output / 'outcome.json'} for details.", err=True)
         raise typer.Exit(2)
     typer.echo(f"Verified task and restoration patches saved in {output / 'outcome.json'}")
@@ -162,7 +220,11 @@ def _batch_item(
 ) -> dict:
     request = LaunchRequest.model_validate_json(line)
     request.repo = (base / request.repo).resolve()
-    case = request.prepare(github_cli=github_cli)
+    cases = request.prepare(github_cli=github_cli)
+    case = cases[0]
+    if output is not None:
+        output.mkdir(mode=0o700)
+        case, outcome = _build(request.repo, cases, output, agent)
     row = {
         "case_id": case.case_id,
         "source": case.source_commit,
@@ -171,9 +233,7 @@ def _batch_item(
         "regression_count": len(case.regression_checks),
     }
     if output is None:
-        return {**row, "status": "planned"}
-    output.mkdir(mode=0o700)
-    outcome = _build(request.repo, case, output, agent)
+        return {**row, "status": "planned", "bases": [c.modern_commit for c in cases]}
     return {
         **row,
         "status": "accepted" if outcome.accepted else "rejected",

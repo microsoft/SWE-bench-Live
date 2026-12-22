@@ -118,7 +118,9 @@ change2task launch HEAD~1 --repo "$repo"
 
 Replace `HEAD~1` with a commit or merge in the project's history. Change2Task
 selects checks from changed Python test files and runs them on `HEAD` in a
-detached Git worktree. For other languages, supply
+detached Git worktree. Pass `--modern` and repeat `--fallback-modern` to check
+[trusted revisions in order](./docs/getting-started.md#how-launch-chooses-the-inputs).
+For other languages, supply
 [`--target` and `--regression`](./docs/getting-started.md#how-launch-chooses-the-inputs).
 
 A dry run prints the plan. A full run writes `case.json` and `outcome.json`
@@ -127,13 +129,22 @@ under `.change2task/`. An accepted outcome includes both the task patch and the 
 For a merged public GitHub PR, use `--pr` with a local checkout that contains
 the merge and its parent. For example, set `TOWNCRIER_REPO` to the absolute path
 of a [Towncrier](https://github.com/twisted/towncrier) checkout and install
-its test dependencies. Preview PR #603 at the merge revision. Remove `--dry-run` to build it. For private repositories,
-use a local commit ID. If GitHub limits anonymous requests, add `--github-cli` to use a signed-in `gh` with a one-hour cache.
+its test dependencies. This offline example uses the merge commit for PR #603.
+The command must create the directory that one of the tests reads. Declare
+that output explicitly. Remove `--dry-run` to build the task.
 
 ```bash
-PYTHONPATH=src change2task launch --repo "$TOWNCRIER_REPO" --pr 603 \
-  --family feature_addition --modern e3e73bd037ee214678d7cf7da4e7def40ac69d82 --dry-run
+merge=e3e73bd037ee214678d7cf7da4e7def40ac69d82
+PYTHONPATH=src change2task launch "$merge" --repo "$TOWNCRIER_REPO" \
+  --family feature_addition --modern "$merge" \
+  --expected-output 'src/towncrier/test/test_create.py::TestCli::test_sections_all_with_paths=foo/frontend/newsfragments' \
+  --dry-run
 ```
+
+For a live PR lookup, replace the first `"$merge"` argument with `--pr 603`.
+Use [`--github-cli`](./docs/getting-started.md#launch-a-merged-pr) if GitHub
+rate-limits anonymous requests. This merge example infers 4 targets and 25
+controls. The released pair uses a later commit with 4 targets and 16 controls.
 
 **Build a batch.** From `curation/change2task`, create the pricing demo once.
 If the demo already exists from the [batch guide](./docs/getting-started.md#batch-construction),
@@ -190,16 +201,23 @@ Verification also installs dependencies and runs tests. Use a disposable
 Python 3.12 environment.
 
 ```bash
-change2task replay --data datasets --pair-id bug_fix::RQ2_VERIFIED_001 -o .change2task/challenge
+change2task replay --solver --data datasets --pair-id bug_fix::RQ2_VERIFIED_001 -o .change2task/challenge
 change2task verify --data datasets --pair-id bug_fix::RQ2_VERIFIED_001 -o .change2task/check
 ```
 
+`--solver` exports the paper's task statement and removes the selected test
+module for Django and Towncrier. `verify` runs the checks in a separate copy.
 [Two examples](./docs/dataset.md#replay-and-verify) include automatic environment
 setup. Other embedded pairs require a local checkout and project dependencies. Use
 `--pytest` for reviewed pytest selectors or supply trusted commands.
 
-**860 pairs** include patches. The other 40 provide upstream references under
+**860 pairs** include reconstructed patches. The other 40 provide upstream references under
 their [original license terms](./datasets/THIRD_PARTY_NOTICES.md).
+
+Use `change2task inspect-data datasets --audit --limit 0` to check the
+[release inventory](./docs/method.md#what-you-can-reproduce) and locate pairs
+that need selector or path review. For Test Generation, [score a submitted
+test](./docs/dataset.md#score-a-generated-test) with `verify --generated-test`.
 
 [Browse task pairs](./datasets/task_pairs/) · [Dataset guide](./docs/dataset.md) · [JSON schema](./datasets/schema.json)
 

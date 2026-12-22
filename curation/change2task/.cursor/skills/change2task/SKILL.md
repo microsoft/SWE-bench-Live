@@ -23,6 +23,8 @@ files. The user's target repository may differ from the CLI checkout.
 - To export a challenge, run `change2task replay --data datasets --pair-id ID -o DIR`.
   To test it in a disposable copy, use `change2task verify --data datasets --pair-id ID`.
   The named Django and Towncrier examples download code and dependencies.
+  Use `replay --solver` for their solver views. Default replay retains upstream
+  tests. Keep raw exports, dataset records and verification logs with the evaluator.
   Other embedded pairs require `--repo ROOT` for both commands and reviewed
   checks for verification. Read the execution guidance first.
 - For a reviewed JSONL batch, use `change2task batch --manifest FILE --dry-run` and

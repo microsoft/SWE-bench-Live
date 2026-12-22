@@ -94,6 +94,12 @@ change2task replay --data datasets --pair-id "$PAIR" --repo "$REPO" -o .change2t
 change2task verify --data datasets --pair-id "$PAIR" --repo "$REPO" --pytest --dry-run
 ```
 
+Run `change2task inspect-data datasets --audit --limit 0` to review selector
+and path conflicts. Use `replay --solver` only for the reviewed Django and
+Towncrier examples. To evaluate a reviewed pytest submission on a Test
+Generation pair, add `--generated-test FILE` to the verification plan.
+Use a disposable sandbox and inspect `generated_test` separately from `lifecycle`.
+
 Use `pair_id` as the key. Reference-only pairs retain provenance and hashes
 under their upstream license terms. For embedded pairs respect both apply
 directions. The corpus excludes agent outcomes. See the

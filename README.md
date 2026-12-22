@@ -123,9 +123,9 @@ In SWE-bench-Live, we propose an automated pipeline for curating SWE-bench-like 
 
 [Change2Task](./curation/change2task/README.md) uses the history of a working repository to create tasks for coding agents. A merged PR supplies the intended behavior. Multiple tasks can share the same maintained revision and test environment.
 
-1. **Reconstruct the task.** Reverse the patch or map the changed code to its current location. Optional agent reconstruction handles changes that neither step can apply.
+1. **Reconstruct the task.** Check the healthy revision, then try patch reversal and code mapping. Enable agent reconstruction with `--agent` if both candidates fail verification.
 2. **Verify the behavior.** Target tests must pass on the healthy revision, fail on the task and pass again after restoration. Regression tests must pass throughout.
-3. **Use the result.** Export a challenge for an agent or replay a published task pair. Keep the restoration patch and verification evidence separate from the agent's input.
+3. **Use the result.** Replay a published pair or [export a solver workspace](./evaluation/change2task/README.md#replay-and-verify-a-published-task) for Django or Towncrier. Keep the tests and restoration patch with the evaluator.
 
 <p align="center">
   <a name="environment-engineering-for-coding-agents"></a>

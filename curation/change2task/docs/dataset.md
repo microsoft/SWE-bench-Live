@@ -170,9 +170,14 @@ change2task verify --data datasets --pair-id feature_addition::FEA_twisted__town
 ```
 
 Replay exports `task.json` and a snapshot in `repo`. It omits Git history,
-the historical solution, standalone patches and validation reports. Repository
-tests remain in the snapshot. Review existing tests and task metadata before
-sharing a workspace with a solver. Keep any private oracle separate.
+standalone patches and validation reports. Default exports preserve upstream
+tests and public record text for inspection. For the reviewed Django and
+Towncrier examples, add `--solver` to remove the module containing the selected
+tests and substitute the task statement from the paper. This mode exports
+only the task family, statement and output type in `task.json`. Give the
+solver only this directory. Keep the dataset, source checkout, console logs
+and verification reports separate. Other pairs require a manual review of
+the statement and test visibility before handoff.
 
 For other embedded pairs, supply the dataset (`--data`), a trusted Git checkout
 (`--repo`) and its dependencies. Use `--pytest` for distinct, reviewed pytest
@@ -194,6 +199,28 @@ A dry run checks local metadata only. The CLI never automatically runs
 `verification_commands` from a record. A missing check, unavailable base,
 protected manifest edit or invalid digest blocks verification. Reference-only
 records require upstream artifacts. See the [trust guidance](security-and-trusted-inputs.md).
+
+## Score a generated test
+
+For a Test Generation pair with reviewed pytest selectors, run the regular
+lifecycle first and score a new pytest file in a fresh copy. Set `PAIR` and
+`REPO` as above. Review the file and use an isolated environment without
+credentials. Both the checkout and the submission execute code. Install the
+project dependencies and pytest in the CLI interpreter.
+
+```bash
+change2task verify --data datasets --pair-id "$PAIR" --repo "$REPO" --pytest \
+  --generated-test ./submission.py --dry-run
+change2task verify --data datasets --pair-id "$PAIR" --repo "$REPO" --pytest \
+  --generated-test ./submission.py -o .change2task/test-score
+```
+
+The evaluator adds one new file named `test_change2task_generated.py`.
+The same tests must run twice per state, with at least one failure on the
+challenge and all tests passing after restoration. Missing tests, collection
+errors, changed test sets and unstable results fail the check.
+`report.json` separates `lifecycle.passed` from `generated_test.passed`.
+The generated test runs only after the original lifecycle passes.
 
 ## Use a modern task
 

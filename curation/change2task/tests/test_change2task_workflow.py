@@ -108,14 +108,14 @@ def test_scope_contracts_are_family_specific() -> None:
             CheckSpec(
                 check_id="target",
                 kind=CheckKind.TARGET,
-                command=["true"],
+                command=["python", "target.py"],
             )
         ],
         regression_checks=[
             CheckSpec(
                 check_id="regression",
                 kind=CheckKind.REGRESSION,
-                command=["true"],
+                command=["python", "regression.py"],
             )
         ],
     )
@@ -245,6 +245,7 @@ async def test_challenge_requires_every_target_check_to_fail(tmp_path: Path) -> 
         encoding="utf-8",
     )
     (repo / "always_passes.py").write_text("raise SystemExit(0)\n", encoding="utf-8")
+    (repo / "regression.py").write_text("from app import STATE\nassert isinstance(STATE, str)\n")
     git(repo, "add", ".")
     git(repo, "commit", "-m", "healthy base")
     case = TaskCase(
@@ -279,7 +280,7 @@ async def test_challenge_requires_every_target_check_to_fail(tmp_path: Path) -> 
             CheckSpec(
                 check_id="regression",
                 kind=CheckKind.REGRESSION,
-                command=["python", "always_passes.py"],
+                command=["python", "regression.py"],
             )
         ],
     )
@@ -365,3 +366,39 @@ async def test_l1_cascade_requires_complete_repeated_hcr(tmp_path: Path) -> None
     assert len(lifecycle.restored.observations) == 4
     assert (tmp_path / "ledger/tables/construction_attempts.jsonl").exists()
     assert (tmp_path / "ledger/tables/lifecycle_runs.jsonl").exists()
+
+
+def test_mapping_omits_unpaired_and_import_edits_but_keeps_calls():
+    patch = """--- a/app.py
++++ b/app.py
+@@ -1,5 +1,6 @@
+-import old
++import new
+ def save():
++    # added context
+     check()
+-    return old()
++    return new()
+ end()
+"""
+    groups, error = CodeMapping()._eligible_groups(patch)
+    assert not error
+    assert [(g.before, g.after) for g in groups] == [("    return new()\n", "    return old()\n")]
+
+
+def test_mapping_anchors_to_complete_lines_and_preserves_deeper_indent():
+    replace = CodeMapping._replace_unique
+    assert replace("myvalue = 2\n", "value = 2\n", "value = 1\n") is None
+    assert replace("  foo()\n    foo()\n", "foo()\n", "bar()\n") is None
+    assert replace("        foo()\n", "    foo()\n", "    a()\n    b()\n") == (
+        "        a()\n        b()\n"
+    )
+
+
+async def test_rename_cannot_hide_protected_source(tmp_path):
+    from change2task.cli.demo_cmd import _example
+
+    repo = tmp_path / "repo"
+    _example(repo)
+    git(repo, "mv", "test_pricing.py", "helpers.py")
+    assert await IsolatedWorktree(repo).changed_files() == ["helpers.py", "test_pricing.py"]

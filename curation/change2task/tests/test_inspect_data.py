@@ -74,3 +74,30 @@ def test_bad_row_fails_with_line_number(tmp_path: Path) -> None:
     result = runner.invoke(app, ["inspect-data", str(path), "--json"])
     assert result.exit_code == 2
     assert "bad.jsonl:2" in result.output
+
+
+def test_audit_counts_artifacts_and_distinct_revisions():
+    result = runner.invoke(app, ["inspect-data", str(DATA), "--audit", "--limit", "0"])
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.stdout)["audit"]
+    assert report["overall"] == {
+        "repository_slugs": 252,
+        "modern_revisions": 342,
+        "embedded": 860,
+        "reference_only": 40,
+        "historical_solution_patches": 597,
+        "embedded_missing_selector_group": 195,
+    }
+    assert report["families"]["api_migration"]["repository_slugs"] == 100
+    assert sum(f["modern_revisions"] for f in report["families"].values()) == 393
+    review = report["review"].values()
+    assert sum("scope" in flags for flags in review) == 3
+    assert sum("repeated_selector" in flags for flags in review) == 12
+    assert sum("overlapping_selector" in flags for flags in review) == 1
+    result = runner.invoke(app, [
+        "inspect-data", str(DATA), "--family", "bug_fix", "--embedded-only",
+        "--audit", "--limit", "1",
+    ])
+    data = json.loads(result.stdout)
+    assert data["pairs"] == 497 and data["audit"]["overall"]["reference_only"] == 0
+    assert list(data["audit"]["families"]) == ["bug_fix"]

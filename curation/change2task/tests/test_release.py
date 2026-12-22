@@ -22,7 +22,7 @@ from change2task.workflow.git_utils import ProcessResult
 from change2task.workflow.history import case_from_commit
 from change2task.workflow.lifecycle import classify_result
 from change2task.workflow.models import CheckResult, ModelUsage, TaskFamily
-from change2task.workflow.replay import EXAMPLES, read_pair
+from change2task.workflow.replay import EXAMPLES, read_pair, solver_view
 
 runner = CliRunner()
 
@@ -311,6 +311,36 @@ def test_real_metadata(example, tmp_path):
     assert pair.example == example and pair.targets and pair.regressions
 
 
+@pytest.mark.parametrize("example", EXAMPLES.values())
+def test_reviewed_solver_view(example, tmp_path):
+    pair = read_pair(example.pair_id, Path("datasets"), tmp_path, offline=True)
+    oracle = tmp_path / example.oracle_module
+    oracle.parent.mkdir(parents=True)
+    other = tmp_path / "visible.py"
+    other.write_text("other code")
+    oracle.symlink_to(other)
+    with pytest.raises(ValueError, match="missing or linked"):
+        solver_view(pair, tmp_path)
+    oracle.unlink()
+    oracle.write_text("hidden")
+    view = solver_view(pair, tmp_path)
+    assert not oracle.exists() and other.read_text() == "other code"
+    assert set(view) == {"family", "task_statement", "allowed_output"}
+    assert view["task_statement"] == example.solver_statement
+    assert all(node not in json.dumps(view) for node in pair.targets + pair.regressions)
+
+
+def test_unreviewed_solver_view_rejected(tmp_path, public_pair):
+    repo, data, row = public_pair
+    out = tmp_path / "unreviewed"
+    result = runner.invoke(app, [
+        "replay", "--solver", "--repo", str(repo), "--data", str(data),
+        "--pair-id", row["pair_id"], "-o", str(out),
+    ])
+    assert result.exit_code == 1 and "reviewed example" in result.output
+    assert not out.exists()
+
+
 def test_hunk_end_preserved():
     text = "--- a/file\n+++ b/file\n@@ -1,2 +1,2 @@\n-old\n+new\n   \n"
     assert extract_diff_from_response("```diff\n" + text + "```\n") == text
@@ -411,3 +441,81 @@ def test_manifest_rejects_one_bad_candidate_and_continues(tmp_path):
     rows = list(map(json.loads, (out / "results.jsonl").read_text().splitlines()))
     assert rows[0]["status"] == "rejected" and rows[0]["reason"]
     assert rows[1]["status"] == "accepted" and rows[1]["reason"] is None
+
+
+def test_python_execution_errors_cannot_establish_behavioral_failure():
+    for text in (
+        "E   SyntaxError: broken",
+        "E   FileNotFoundError: missing file",
+        "E   PermissionError: denied",
+        "E   TimeoutError: limit",
+    ):
+        assert classify_result("pytest", 1, text + "\n1 failed in 0.1s")[0] == CheckResult.ERROR
+    assert classify_result("pytest", 1, "E   AssertionError\n1 failed in 0.1s") == (
+        CheckResult.FAILURE,
+        1,
+    )
+
+
+def test_missing_output_is_specific_to_a_test_and_path():
+    output = (
+        "___ TestCli.test_create ___\n"
+        "E   FileNotFoundError: [Errno 2] No such file or directory: 'generated'\n"
+        "1 failed in 0.1s"
+    )
+    expected = {"test_cli.py::TestCli::test_create": "generated"}
+    assert classify_result("pytest", 1, output, expected_missing_outputs=expected) == (
+        CheckResult.FAILURE,
+        1,
+    )
+    for bad in [output.replace("generated", "fixture"), output.replace("test_create", "other")]:
+        result, _ = classify_result("pytest", 1, bad, expected_missing_outputs=expected)
+        assert result == CheckResult.ERROR
+
+
+def test_generated_test_must_expose_the_fault_and_pass_after_restoration(public_pair, tmp_path):
+    repo, data, row = public_pair
+    submission = tmp_path / "submission.py"
+    tests = "from pricing import price\ndef test_zero(): assert price(0) == 0\n"
+    tests += "def test_default(): assert price(None) == 10\n"
+    submission.write_text(tests)
+    cmd = f"{sys.executable} -m unittest test_pricing.PricingTests."
+    args = [
+        "verify",
+        "--repo",
+        str(repo),
+        "--data",
+        str(data),
+        "--target",
+        cmd + "test_zero",
+        "--regression",
+        cmd + "test_fallback",
+        "--generated-test",
+        str(submission),
+        "--pair-id",
+    ]
+    wrong = runner.invoke(app, [*args, row["pair_id"]])
+    assert wrong.exit_code == 1 and "test_generation" in wrong.output
+    row["family"] = "test_generation"
+    row["pair_id"] = "test_generation::sample"
+    row["change2task_task"]["contract"]["allowed_output"] = "tests"
+    data.write_text(json.dumps(row) + "\n")
+    args += [row["pair_id"]]
+    output = tmp_path / "valid"
+    invoke(*args, "--dry-run", "-o", output)
+    assert not output.exists()
+    invoke(*args, "-o", output)
+    score = json.loads((output / "report.json").read_text())["generated_test"]
+    assert score["passed"] and len(score["challenge"]) == len(score["restored"]) == 2
+    assert list(score["challenge"][0]["tests"].values()).count("FAILED") == 1
+    assert not (repo / "test_change2task_generated.py").exists()
+    for name, bad in [
+        ("vacuous", "def test_trivial(): assert True"),
+        ("always", "def test_bad(): assert False"),
+        ("invalid", "def broken!"),
+    ]:
+        submission.write_text(bad)
+        r = runner.invoke(app, [*args, "-o", str(tmp_path / name)])
+        assert r.exit_code == 2, r.output
+        record = json.loads((tmp_path / name / "report.json").read_text())
+        assert record["lifecycle"]["passed"] and not record["generated_test"]["passed"]

@@ -91,9 +91,20 @@ checkout with the merge and its parent. With the project dependencies
 available, inspect the merge itself.
 
 ```bash
-PYTHONPATH=src change2task launch --repo "$TOWNCRIER_REPO" --pr 603 --family feature_addition \
-  --modern e3e73bd037ee214678d7cf7da4e7def40ac69d82 --dry-run
+merge=e3e73bd037ee214678d7cf7da4e7def40ac69d82
+PYTHONPATH=src change2task launch "$merge" --repo "$TOWNCRIER_REPO" \
+  --family feature_addition --modern "$merge" \
+  --expected-output 'src/towncrier/test/test_create.py::TestCli::test_sections_all_with_paths=foo/frontend/newsfragments' \
+  --dry-run
 ```
+
+This example uses a pinned commit and runs offline. To resolve the merge via
+GitHub, replace the first `"$merge"` argument with `--pr 603`.
+
+One test lists the fragment directory that the command must create. Its
+absence signals the missing feature. `--expected-output` declares that exact
+pytest node and path. Other missing files still fail verification. In a
+batch, supply a list of these `NODE=PATH` strings in `expected_outputs`.
 
 Remove `--dry-run` to construct from history. Here `PYTHONPATH=src` resolves
 relative to the target worktree when the tests run. This example uses the merge commit as
@@ -103,6 +114,22 @@ multiple commits, prepare a case with the full change if the final commit
 does not contain the complete diff.
 
 ### How launch chooses the inputs
+
+`--modern` defaults to `HEAD`. To follow the paper's selection order, use a
+declared healthy revision, the target revision and the local upstream default
+ref, in that order. Supply trusted refs available in the checkout.
+
+```bash
+change2task launch "$REV" --repo "$REPO" --modern "$HEALTHY" \
+  --fallback-modern "$TARGET" --fallback-modern origin/HEAD --dry-run
+```
+
+Remove `--dry-run` to execute the plan. In a batch, use
+`"fallback_modern": ["target-branch", "origin/HEAD"]`. The preview checks Git
+history and lists eligible commits. Execution tries them in order, records
+preflight failures, then freezes the first base that passes. A failed
+construction never triggers a switch to an easier base. No upstream refs
+are fetched or run implicitly.
 
 - **Intent.** The commit subject becomes the initial task statement. For a
   generic merge title, supply `--statement` with the behavior the user needs.
@@ -115,7 +142,9 @@ does not contain the complete diff.
   across the parent, the source and the modern base. A new or changed test
   preserved on the modern base is a target candidate. An unchanged test
   in the same set of files is a regression candidate. Every selected target must
-  fail in the task state. Use explicit commands to narrow a broad selection.
+  fail in the task state. If a target has changed, review it and pass
+  explicit commands. Historical controls stay in the fidelity denominator
+  even when the modern revision no longer includes them.
 - **Execution.** Top-level `unittest.TestCase` methods in root modules use
   the CLI interpreter. Other Python selectors use `python -m pytest` from
   the caller's environment. Provision project dependencies for the detached

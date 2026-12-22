@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
@@ -111,6 +112,21 @@ class CheckSpec(StrictModel):
     environment: dict[str, str] = Field(default_factory=dict)
     description: str = ""
     expected_tests: list[str] = Field(default_factory=list)
+    expected_missing_outputs: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_outputs(self) -> CheckSpec:
+        for node, path in self.expected_missing_outputs.items():
+            if self.kind != CheckKind.TARGET or node not in self.expected_tests or not path:
+                raise ValueError("Missing outputs must identify a declared target test and path")
+        return self
+
+    @field_validator("expected_tests")
+    @classmethod
+    def unique_selectors(cls, value: list[str]) -> list[str]:
+        if any(not name.strip() for name in value) or len(value) != len(set(value)):
+            raise ValueError("expected_tests must identify distinct nonempty tests")
+        return value
 
     @field_validator("command")
     @classmethod
@@ -231,6 +247,7 @@ class CommandObservation(StrictModel):
 class StateValidation(StrictModel):
     state: LifecycleState
     expected_target_pass: bool
+    workspace_unchanged: bool = True
     target_passed: bool
     target_expectation_satisfied: bool
     regression_passed: bool
@@ -284,6 +301,14 @@ class TaskCase(StrictModel):
     restoration_patch: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
+    @property
+    def modern_target_count(self) -> int:
+        return sum(len(check.expected_tests) or 1 for check in self.target_checks)
+
+    @property
+    def modern_regression_count(self) -> int:
+        return sum(len(check.expected_tests) or 1 for check in self.regression_checks)
+
     @field_validator("family", mode="before")
     @classmethod
     def normalize_family(cls, value: object) -> object:
@@ -321,15 +346,29 @@ class TaskCase(StrictModel):
             "source_regression_check_ids": self.source_regression_check_ids,
             "target_checks": [check.check_id for check in self.target_checks],
             "regression_checks": [check.check_id for check in self.regression_checks],
-            "qualification_checks": [
-                check.check_id for check in self.qualification_checks
-            ],
+            "qualification_checks": [check.check_id for check in self.qualification_checks],
         }
         for name, identities in check_identity_groups.items():
             if any(not identity.strip() for identity in identities):
                 raise ValueError(f"{name} contains an empty check identity")
             if len(identities) != len(set(identities)):
                 raise ValueError(f"{name} contains duplicate check identities")
+        if set(self.source_target_check_ids) & set(self.source_regression_check_ids):
+            raise ValueError("historical target and regression checks must be distinct")
+        probes = set()
+        for spec in self.target_checks + self.regression_checks:
+            argv = shlex.split(spec.command) if isinstance(spec.command, str) else spec.command
+            key = (tuple(argv), spec.cwd, spec.shell, tuple(sorted(spec.environment.items())))
+            if key in probes:
+                raise ValueError("a command cannot count toward multiple checks")
+            probes.add(key)
+        selectors = [
+            label
+            for spec in self.target_checks + self.regression_checks
+            for label in spec.expected_tests
+        ]
+        if len(selectors) != len(set(selectors)):
+            raise ValueError("a test selector cannot count toward multiple checks")
         invalid_qualification = [
             check.check_id
             for check in self.qualification_checks
@@ -397,4 +436,5 @@ class ConstructionOutcome(StrictModel):
     restoration_patch: str | None = None
     attempts: list[ConstructionAttempt] = Field(default_factory=list)
     terminal_failure: FailureCategory | None = None
+    preflight: StateValidation | None = None
     generated_at: datetime = Field(default_factory=utc_now)

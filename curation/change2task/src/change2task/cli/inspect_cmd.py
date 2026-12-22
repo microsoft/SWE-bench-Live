@@ -6,14 +6,16 @@ import json
 from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Annotated
 
 import typer
 
+from change2task.workflow.adapters import get_adapter
 from change2task.workflow.models import TaskFamily
 
 
-def _rows(path: Path) -> Iterator[dict[str, str]]:
+def _rows(path: Path) -> Iterator[tuple[dict[str, str], dict]]:
     with path.open(encoding="utf-8") as stream:
         for number, line in enumerate(stream, 1):
             if not line.strip():
@@ -36,9 +38,56 @@ def _rows(path: Path) -> Iterator[dict[str, str]]:
                 }
                 if not all(isinstance(value, str) and value for value in item.values()):
                     raise ValueError("expected nonempty identifiers and commits")
-                yield item
+                yield item, row
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"{path}:{number}: invalid task pair ({exc})") from exc
+
+
+class _Inventory:
+    """Count release artifacts without inferring build events or executing a task."""
+
+    def __init__(self) -> None:
+        self.revisions: set[tuple[str, str]] = set()
+        self.counts: Counter[str] = Counter()
+
+    def add(self, item: dict[str, str], row: dict) -> None:
+        self.revisions.add((item["repository"], item["modern_commit"]))
+        self.counts[item["artifacts"]] += 1
+        if row["historical_task"].get("solution_patch"):
+            self.counts["source_patches"] += 1
+        if item["artifacts"] == "embedded":
+            task = row["change2task_task"]
+            if not task["target_tests"] or not task["regression_tests"]:
+                self.counts["missing_selector_group"] += 1
+
+    def summary(self) -> dict[str, int]:
+        return {
+            "repository_slugs": len({slug for slug, _ in self.revisions}),
+            "modern_revisions": len(self.revisions),
+            "embedded": self.counts["embedded"],
+            "reference_only": self.counts["reference-only"],
+            "historical_solution_patches": self.counts["source_patches"],
+            "embedded_missing_selector_group": self.counts["missing_selector_group"],
+        }
+
+
+def _review_flags(row: dict) -> dict:
+    """Apply the same declared path policy and selector checks as replay."""
+    task = row["change2task_task"]
+    if task["artifact_availability"] != "embedded":
+        return {}
+    flags = {}
+    targets, controls = task["target_tests"], task["regression_tests"]
+    if len(set(targets)) != len(targets) or len(set(controls)) != len(controls):
+        flags["repeated_selector"] = True
+    if set(targets).intersection(controls):
+        flags["overlapping_selector"] = True
+    paths = sorted({path.rstrip("\t") for path in task["changed_paths"]})
+    policy = SimpleNamespace(allowed_paths=paths, evaluation_allowed_paths=None)
+    scope = get_adapter(row["family"]).scope_report(policy, paths)
+    if not scope.passed:
+        flags["scope"] = scope.model_dump(exclude={"passed", "changed_files"})
+    return flags
 
 
 def inspect_data(
@@ -51,6 +100,9 @@ def inspect_data(
         bool, typer.Option(help="Only pairs with embedded artifacts.")
     ] = False,
     limit: Annotated[int, typer.Option(min=0, help="Maximum examples to print.")] = 3,
+    audit: Annotated[
+        bool, typer.Option("--audit", help="Include revision counts and replay flags in JSON.")
+    ] = False,
     as_json: Annotated[
         bool, typer.Option("--json", help="Print machine-readable metadata.")
     ] = False,
@@ -68,10 +120,13 @@ def inspect_data(
         families = [family] if family else list(TaskFamily)
         paths = [path / "task_pairs" / f"{name}.jsonl" for name in families]
     counts: Counter[str] = Counter()
+    overall = _Inventory()
+    families_seen: dict[str, _Inventory] = {}
+    review = {}
     examples = []
     try:
         for file in paths:
-            for item in _rows(file):
+            for item, row in _rows(file):
                 if family and item["family"] != family:
                     continue
                 if repo and item["repository"].casefold() != repo.casefold():
@@ -79,9 +134,16 @@ def inspect_data(
                 if embedded_only and item["artifacts"] != "embedded":
                     continue
                 counts[item["artifacts"]] += 1
+                if audit:
+                    overall.add(item, row)
+                    if item["family"] not in families_seen:
+                        families_seen[item["family"]] = _Inventory()
+                    families_seen[item["family"]].add(item, row)
+                    if flags := _review_flags(row):
+                        review[item["pair_id"]] = flags
                 if len(examples) < limit:
                     examples.append(item)
-    except (OSError, ValueError) as exc:
+    except (OSError, KeyError, TypeError, ValueError) as exc:
         raise typer.BadParameter(str(exc), param_hint="PATH") from exc
 
     summary = {
@@ -90,7 +152,13 @@ def inspect_data(
         "reference_only": counts["reference-only"],
         "examples": examples,
     }
-    if as_json:
+    if audit:
+        summary["audit"] = {
+            "overall": overall.summary(),
+            "families": {key: value.summary() for key, value in families_seen.items()},
+            "review": review,
+        }
+    if as_json or audit:
         typer.echo(json.dumps(summary, indent=2))
         return
     noun = "pair" if counts.total() == 1 else "pairs"
